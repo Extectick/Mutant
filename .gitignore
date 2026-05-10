@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+vite-*.log
+vite-*.err.log
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Caches and temporary files
+.cache/
+.vite/
+.eslintcache
+tmp/
+temp/
+
+# Test and browser tooling artifacts
+coverage/
+test-results/
+playwright-report/
+.playwright-mcp/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

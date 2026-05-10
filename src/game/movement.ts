@@ -1,0 +1,98 @@
+import type { MovementInput, SlimeMotionState, SlimeStats } from './types';
+
+export const initialMotion: SlimeMotionState = {
+  position: [0, 0, 0],
+  velocity: [0, 0, 0],
+  grounded: true,
+  squash: 1,
+  stretch: 1,
+  action: 'idle',
+  actionTimer: 0,
+};
+
+export function simulateSlimeMotion(motion: SlimeMotionState, input: MovementInput, stats: SlimeStats, dt: number): SlimeMotionState {
+  const forward = clampInput(input.forward);
+  const strafe = clampInput(input.strafe);
+  const moving = Math.abs(forward) + Math.abs(strafe) > 0.05;
+  const speed = stats.speed;
+
+  const desiredX = strafe * speed;
+  const desiredZ = -forward * speed;
+  const control = motion.grounded ? 12 : 4.5;
+  let velocity: [number, number, number] = [
+    approach(motion.velocity[0], desiredX, control, dt),
+    motion.velocity[1],
+    approach(motion.velocity[2], desiredZ, control, dt),
+  ];
+  let grounded = motion.grounded;
+  let action = motion.action;
+  let actionTimer = Math.max(0, motion.actionTimer - dt);
+
+  if (grounded && moving) {
+    const horizontalSpeed = Math.hypot(velocity[0], velocity[2]);
+    action = horizontalSpeed > speed * 0.32 ? 'jump' : 'crouch';
+    actionTimer = Math.max(actionTimer, 0.1);
+  }
+
+  if (grounded && input.jump) {
+    velocity = [velocity[0], 8.5, velocity[2]];
+    grounded = false;
+    action = 'jump';
+    actionTimer = 0.28;
+  }
+
+  if (!grounded) {
+    velocity = [velocity[0] * 0.995, velocity[1] - 21 * dt, velocity[2] * 0.995];
+  }
+
+  let position: [number, number, number] = [
+    motion.position[0] + velocity[0] * dt,
+    motion.position[1] + velocity[1] * dt,
+    motion.position[2] + velocity[2] * dt,
+  ];
+
+  position = [clamp(position[0], -4, 4), position[1], clamp(position[2], -4, 4)];
+
+  if (position[1] <= 0) {
+    if (!grounded && velocity[1] < -1) {
+      action = 'land';
+      actionTimer = 0.18;
+    } else if (!moving && actionTimer <= 0) {
+      action = 'idle';
+    }
+    position = [position[0], 0, position[2]];
+    velocity = [velocity[0], 0, velocity[2]];
+    grounded = true;
+  }
+
+  if (!moving && grounded && actionTimer <= 0) {
+    action = 'idle';
+  }
+
+  const verticalEnergy = clamp(Math.abs(velocity[1]) / 8.5, 0, 1);
+  const squash = action === 'crouch' ? 0.84 : action === 'land' ? 0.66 : action === 'attack' ? 0.9 : 1;
+  const stretch = !grounded ? 1.08 + verticalEnergy * 0.22 : action === 'jump' ? 1.08 : action === 'land' ? 0.84 : action === 'attack' ? 1.06 : 1;
+
+  return {
+    position,
+    velocity,
+    grounded,
+    squash,
+    stretch,
+    action,
+    actionTimer,
+  };
+}
+
+function approach(current: number, target: number, responsiveness: number, dt: number) {
+  const t = 1 - Math.exp(-responsiveness * dt);
+  return current + (target - current) * t;
+}
+
+function clampInput(value: number) {
+  return clamp(value, -1, 1);
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}

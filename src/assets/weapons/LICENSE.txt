@@ -1,0 +1,5 @@
+Lowpoly 3D Swords CC0
+Source: https://cc0gameassets.itch.io/lowpoly-3d-swords-cc0
+Author: CC0 Game Assets / Cardano community
+License: Creative Commons Zero v1.0 Universal (CC0)
+Downloaded asset used: Sword6.glb -> warrior_sword_lowpoly.glb

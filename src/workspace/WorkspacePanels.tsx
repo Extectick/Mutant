@@ -1,0 +1,380 @@
+import type React from 'react';
+import { Activity, ArrowUp, Axis3d, CircleDot, Crosshair, Eye, Flame, Rotate3D, RotateCcw, Save, Shield, Sparkles, SquareMousePointer, Swords, Wand2 } from 'lucide-react';
+import { classOrder, slimeClasses } from '../game/classes';
+import type { SlimeClassId, SlimeStats, WeaponKind, WeaponPose } from '../game/types';
+import { ConfiguratorScene } from '../three/ConfiguratorScene';
+import { useConfiguratorStore } from '../store/useConfiguratorStore';
+import { Button } from '../components/ui/Button';
+import { weaponKinds } from '../game/weaponTuning';
+
+const statLabels: Record<keyof SlimeStats, string> = {
+  health: 'Health',
+  speed: 'Speed',
+  defense: 'Defense',
+  physicalDamage: 'Physical DMG',
+  magicDamage: 'Magic DMG',
+  attackRange: 'Range',
+};
+
+export function PanelScroll({ children }: { children: React.ReactNode }) {
+  return <div className="h-full min-h-0 overflow-auto p-3">{children}</div>;
+}
+
+export function CharacterPreviewPanel() {
+  return <ConfiguratorScene />;
+}
+
+export function ClassSelectorPanel() {
+  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const selectClass = useConfiguratorStore((state) => state.selectClass);
+
+  return (
+    <section className="space-y-3">
+      <h2 className="panel-title">Character Classes</h2>
+      <div className="space-y-2">
+        {classOrder.map((classId) => {
+          const definition = slimeClasses[classId];
+          return (
+            <button
+              key={classId}
+              className={`w-full rounded border p-3 text-left transition ${
+                selectedClassId === classId ? 'border-cyan-300/60 bg-cyan-300/12' : 'border-slate-700 bg-slate-900/70 hover:border-cyan-300/45'
+              }`}
+              onClick={() => selectClass(classId)}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-slate-50">{definition.name}</span>
+                <WeaponIcon weapon={definition.weapon} className="size-4 text-cyan-200" />
+              </div>
+              <p className="mt-2 text-xs leading-5 text-slate-400">{definition.attackDescription}</p>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function WeaponPreviewPanel() {
+  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const definition = slimeClasses[selectedClassId];
+  return (
+    <section className="space-y-4">
+      <h2 className="panel-title">Weapon</h2>
+      <div className="rounded border border-slate-700 bg-slate-900/70 p-4">
+        <div className="flex items-center gap-3">
+          <WeaponIcon weapon={definition.weapon} className="size-8 text-cyan-200" />
+          <div>
+            <p className="text-lg font-semibold capitalize text-slate-50">{definition.weapon}</p>
+            <p className="text-sm text-slate-400">{definition.attackName}</p>
+          </div>
+        </div>
+        <p className="mt-4 text-sm leading-6 text-slate-300">{definition.attackDescription}</p>
+      </div>
+    </section>
+  );
+}
+
+export function StatsTablePanel() {
+  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const stats = slimeClasses[selectedClassId].stats;
+  return (
+    <section className="space-y-3">
+      <h2 className="panel-title">Stats Table</h2>
+      <div className="space-y-2">
+        {(Object.entries(stats) as Array<[keyof SlimeStats, number]>).map(([key, value]) => (
+          <div key={key} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm">
+            <span className="text-slate-300">{statLabels[key]}</span>
+            <span className="font-mono text-cyan-100">{value}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function MovementTestPanel() {
+  const triggerMoveTest = useConfiguratorStore((state) => state.triggerMoveTest);
+  const triggerJumpTest = useConfiguratorStore((state) => state.triggerJumpTest);
+  const motion = useConfiguratorStore((state) => state.motion);
+  return (
+    <section className="space-y-3">
+      <h2 className="panel-title">Movement System</h2>
+      <div className="grid grid-cols-2 gap-2">
+        <Button icon={<Activity className="size-4" />} onClick={triggerMoveTest}>Hop Test</Button>
+        <Button icon={<ArrowUp className="size-4" />} onClick={triggerJumpTest}>Jump</Button>
+      </div>
+      <div className="rounded border border-slate-700 bg-slate-950/70 p-3 font-mono text-xs text-slate-300">
+        <p>WASD movement</p>
+        <p>Space jump</p>
+        <p>Action: {motion.action}</p>
+        <p>Grounded: {String(motion.grounded)}</p>
+      </div>
+    </section>
+  );
+}
+
+export function CombatTestPanel() {
+  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const triggerAttack = useConfiguratorStore((state) => state.triggerAttack);
+  const definition = slimeClasses[selectedClassId];
+  return (
+    <section className="space-y-3">
+      <h2 className="panel-title">Combat System</h2>
+      <Button icon={<Flame className="size-4" />} variant="primary" className="w-full" onClick={triggerAttack}>
+        Test {definition.attackName}
+      </Button>
+      <div className="rounded border border-slate-700 bg-slate-950/70 p-3 text-sm leading-6 text-slate-300">
+        {selectedClassId === 'warrior'
+          ? 'Swings the sword in front of the slime, shows a slash tracer, then sheathes it back into the body after 3 seconds.'
+          : `Spawns a ${definition.projectileKind === 'arrow' ? 'physical arrow' : 'magic orb'} projectile.`}
+      </div>
+    </section>
+  );
+}
+
+export function WeaponTuningPanel() {
+  const tuning = useConfiguratorStore((state) => state.weaponTuning);
+  const editing = useConfiguratorStore((state) => state.weaponEditing);
+  const saveState = useConfiguratorStore((state) => state.weaponTuningSave);
+  const setPoseValue = useConfiguratorStore((state) => state.setWeaponPoseValue);
+  const setPreviewMode = useConfiguratorStore((state) => state.setWeaponPreviewMode);
+  const resetTuning = useConfiguratorStore((state) => state.resetWeaponTuning);
+  const beginEditing = useConfiguratorStore((state) => state.beginWeaponEditing);
+  const endEditing = useConfiguratorStore((state) => state.endWeaponEditing);
+  const setEditMode = useConfiguratorStore((state) => state.setWeaponEditMode);
+  const saveDefaults = useConfiguratorStore((state) => state.saveWeaponTuningDefaults);
+  const selectClass = useConfiguratorStore((state) => state.selectClass);
+  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const selectedWeapon = slimeClasses[selectedClassId].weapon;
+  const poseSet = tuning.weapons[selectedWeapon];
+
+  const testSwing = () => {
+    selectClass('warrior');
+    window.setTimeout(() => useConfiguratorStore.getState().triggerAttack(), 0);
+  };
+  const selectWeaponForTuning = (weapon: WeaponKind) => {
+    if (editing.active) {
+      beginEditing(weapon, editing.poseKey);
+      return;
+    }
+    selectClass(classIdByWeapon[weapon]);
+  };
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="panel-title">Weapon Tuning</h2>
+        <Button icon={<RotateCcw className="size-4" />} onClick={resetTuning}>Reset</Button>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {weaponKinds.map((weapon) => (
+          <Button
+            key={weapon}
+            icon={<WeaponIcon weapon={weapon} className="size-4" />}
+            variant={selectedWeapon === weapon ? 'primary' : 'secondary'}
+            onClick={() => selectWeaponForTuning(weapon)}
+          >
+            {weaponLabel[weapon]}
+          </Button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Button variant={tuning.previewMode === 'auto' ? 'primary' : 'secondary'} onClick={() => setPreviewMode('auto')}>Auto</Button>
+        <Button icon={<Eye className="size-4" />} variant={tuning.previewMode === 'default' ? 'primary' : 'secondary'} onClick={() => setPreviewMode('default')}>
+          Default
+        </Button>
+        <Button icon={<Eye className="size-4" />} variant={tuning.previewMode === 'attack' ? 'primary' : 'secondary'} onClick={() => setPreviewMode('attack')}>
+          Attack
+        </Button>
+      </div>
+      <Button icon={<Flame className="size-4" />} variant="primary" className="w-full" onClick={testSwing}>
+        Test Warrior Swing
+      </Button>
+      {editing.active && (
+        <div className="space-y-2 rounded border border-cyan-300/40 bg-cyan-300/10 p-3">
+          <div className="grid grid-cols-3 gap-2">
+            <Button icon={<Axis3d className="size-4" />} variant={editing.mode === 'translate' ? 'primary' : 'secondary'} onClick={() => setEditMode('translate')}>
+              Move
+            </Button>
+            <Button icon={<Rotate3D className="size-4" />} variant={editing.mode === 'rotate' ? 'primary' : 'secondary'} onClick={() => setEditMode('rotate')}>
+              Rotate
+            </Button>
+            <Button variant="ghost" onClick={endEditing}>Stop</Button>
+          </div>
+          <p className="text-xs text-cyan-100">
+            Editing {weaponLabel[editing.weaponKind]} {editing.poseKey === 'defaultPose' ? 'Default' : 'Attack'}
+          </p>
+        </div>
+      )}
+      <PoseEditor
+        title="Default pose"
+        weaponKind={selectedWeapon}
+        poseKey="defaultPose"
+        pose={poseSet.defaultPose}
+        isEditing={editing.active && editing.weaponKind === selectedWeapon && editing.poseKey === 'defaultPose'}
+        onBeginEdit={beginEditing}
+        onChange={setPoseValue}
+      />
+      <PoseEditor
+        title="Attack pose"
+        weaponKind={selectedWeapon}
+        poseKey="attackPose"
+        pose={poseSet.attackPose}
+        isEditing={editing.active && editing.weaponKind === selectedWeapon && editing.poseKey === 'attackPose'}
+        onBeginEdit={beginEditing}
+        onChange={setPoseValue}
+      />
+      <Button icon={<Save className="size-4" />} variant="primary" className="w-full" disabled={saveState.status === 'saving'} onClick={() => void saveDefaults()}>
+        {saveState.status === 'saving' ? 'Saving...' : 'Save to files'}
+      </Button>
+      {saveState.message && (
+        <p className={`rounded border px-3 py-2 text-xs ${saveState.status === 'error' ? 'border-rose-400/40 bg-rose-500/10 text-rose-100' : 'border-cyan-300/40 bg-cyan-300/10 text-cyan-100'}`}>
+          {saveState.message}
+        </p>
+      )}
+      <div className="rounded border border-slate-700 bg-slate-950/70 p-3 text-xs leading-5 text-slate-400">
+        Coordinates are relative to the slime body. Rotation uses radians. Scene gizmos edit position and rotation; scale stays numeric-only.
+      </div>
+    </section>
+  );
+}
+
+function PoseEditor({
+  title,
+  weaponKind,
+  poseKey,
+  pose,
+  isEditing,
+  onBeginEdit,
+  onChange,
+}: {
+  title: string;
+  weaponKind: WeaponKind;
+  poseKey: 'defaultPose' | 'attackPose';
+  pose: WeaponPose;
+  isEditing: boolean;
+  onBeginEdit: (weaponKind: WeaponKind, poseKey: 'defaultPose' | 'attackPose') => void;
+  onChange: (weaponKind: WeaponKind, poseKey: 'defaultPose' | 'attackPose', transformKey: keyof WeaponPose, axis: 0 | 1 | 2, value: number) => void;
+}) {
+  return (
+    <div className="space-y-3 rounded border border-slate-700 bg-slate-900/70 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-cyan-100">{title}</h3>
+        <Button
+          icon={<SquareMousePointer className="size-4" />}
+          variant={isEditing ? 'primary' : 'secondary'}
+          onClick={() => onBeginEdit(weaponKind, poseKey)}
+        >
+          Start Editing
+        </Button>
+      </div>
+      <VectorInput label="Position" values={pose.position} step={0.01} onChange={(axis, value) => onChange(weaponKind, poseKey, 'position', axis, value)} />
+      <VectorInput label="Rotation" values={pose.rotation} step={0.01} onChange={(axis, value) => onChange(weaponKind, poseKey, 'rotation', axis, value)} />
+      <VectorInput label="Scale" values={pose.scale} step={0.01} onChange={(axis, value) => onChange(weaponKind, poseKey, 'scale', axis, value)} />
+    </div>
+  );
+}
+
+function VectorInput({
+  label,
+  values,
+  step,
+  onChange,
+}: {
+  label: string;
+  values: [number, number, number];
+  step: number;
+  onChange: (axis: 0 | 1 | 2, value: number) => void;
+}) {
+  return (
+    <label className="block space-y-1">
+      <span className="text-xs uppercase text-slate-500">{label}</span>
+      <div className="grid grid-cols-3 gap-2">
+        {(['X', 'Y', 'Z'] as const).map((axisLabel, index) => (
+          <input
+            key={axisLabel}
+            className="min-w-0 rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-cyan-100 outline-none transition focus:border-cyan-300"
+            type="number"
+            step={step}
+            value={formatNumber(values[index])}
+            aria-label={`${label} ${axisLabel}`}
+            onChange={(event) => onChange(index as 0 | 1 | 2, Number(event.target.value))}
+          />
+        ))}
+      </div>
+    </label>
+  );
+}
+
+function formatNumber(value: number) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+export function EventLogPanel() {
+  const log = useConfiguratorStore((state) => state.log);
+  return (
+    <section className="space-y-3">
+      <h2 className="panel-title">Event Log</h2>
+      <div className="space-y-1 font-mono text-xs text-slate-400">
+        {log.map((entry, index) => <p key={`${entry}-${index}`}>{entry}</p>)}
+      </div>
+    </section>
+  );
+}
+
+export function DebugPanel() {
+  const debugMode = useConfiguratorStore((state) => state.debugMode);
+  const toggleDebug = useConfiguratorStore((state) => state.toggleDebug);
+  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const motion = useConfiguratorStore((state) => state.motion);
+  const projectiles = useConfiguratorStore((state) => state.projectiles);
+  const meleeArcs = useConfiguratorStore((state) => state.meleeArcs);
+  const warriorSwordReadyTimer = useConfiguratorStore((state) => state.warriorSwordReadyTimer);
+  const snapshot = {
+    selectedClassId,
+    motion,
+    projectiles,
+    meleeArcs,
+    warriorSwordReadyTimer,
+  };
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="panel-title">Debug</h2>
+        <Button variant={debugMode ? 'primary' : 'secondary'} onClick={toggleDebug}>{debugMode ? 'On' : 'Off'}</Button>
+      </div>
+      <pre className="max-h-[42rem] overflow-auto rounded border border-slate-700 bg-slate-950 p-3 text-xs text-cyan-100">{JSON.stringify(snapshot, null, 2)}</pre>
+    </section>
+  );
+}
+
+function WeaponIcon({ weapon, className }: { weapon: WeaponKind; className?: string }) {
+  if (weapon === 'bow') return <Crosshair className={className} />;
+  if (weapon === 'staff') return <Wand2 className={className} />;
+  return <Swords className={className} />;
+}
+
+const classIdByWeapon: Record<WeaponKind, SlimeClassId> = {
+  bow: 'archer',
+  staff: 'mage',
+  sword: 'warrior',
+};
+
+const weaponLabel: Record<WeaponKind, string> = {
+  bow: 'Bow',
+  staff: 'Staff',
+  sword: 'Sword',
+};
+
+export function ClassBadge({ classId }: { classId: SlimeClassId }) {
+  const definition = slimeClasses[classId];
+  const icon = classId === 'mage' ? <Sparkles className="size-4" /> : classId === 'warrior' ? <Shield className="size-4" /> : <CircleDot className="size-4" />;
+  return (
+    <span className="inline-flex items-center gap-2 rounded border border-cyan-300/40 px-2 py-1 text-xs uppercase text-cyan-100">
+      {icon}
+      {definition.name}
+    </span>
+  );
+}
