@@ -1,0 +1,306 @@
+- generic [ref=e1684]:
+  - banner [ref=e1685]:
+    - generic [ref=e1686]:
+      - img [ref=e1687]
+      - heading "RPG Slime Configurator" [level=1] [ref=e1689]
+    - combobox [ref=e1690]:
+      - option "Default" [selected]
+      - option "Playtest"
+      - option "Debug"
+      - option "AI Screenshot"
+    - button "Save Layout" [ref=e1691] [cursor=pointer]
+    - button "Reset Layout" [ref=e1692] [cursor=pointer]
+    - button "Restore Panels" [ref=e1693] [cursor=pointer]
+    - button "Close Popouts" [ref=e1694] [cursor=pointer]
+    - textbox "Project name" [ref=e1695]: RPG Slime Phase 1
+    - button "Test Attack" [active] [ref=e1696] [cursor=pointer]:
+      - img [ref=e1697]
+      - text: Test Attack
+    - generic [ref=e1706]:
+      - button "Save UI" [ref=e1707] [cursor=pointer]:
+        - img [ref=e1708]
+        - text: Save UI
+      - button "Export Project" [ref=e1712] [cursor=pointer]:
+        - img [ref=e1713]
+        - text: Export Project
+      - button "Capture AI Shot" [ref=e2199] [cursor=pointer]:
+        - img [ref=e1717]
+        - text: Capture AI Shot
+      - button "Batch AI Shots" [ref=e1720] [cursor=pointer]:
+        - img [ref=e1721]
+        - text: Batch AI Shots
+      - button "Batch QA Shots" [ref=e1724] [cursor=pointer]:
+        - img [ref=e1725]
+        - text: Batch QA Shots
+      - button "Reset" [ref=e1728] [cursor=pointer]:
+        - img [ref=e1729]
+        - text: Reset
+  - generic [ref=e2201]:
+    - generic [ref=e2202]:
+      - generic [ref=e2203]:
+        - generic [ref=e2204]:
+          - generic "Class Selector" [ref=e2206] [cursor=pointer]:
+            - generic [ref=e2207]: Class Selector
+          - generic [ref=e2209]:
+            - generic "Open in window" [ref=e2210] [cursor=pointer]
+            - generic "Maximise" [ref=e2211] [cursor=pointer]
+            - generic "Close" [ref=e2212] [cursor=pointer]
+        - generic [ref=e2218]:
+          - heading "Character Classes" [level=2] [ref=e2219]
+          - generic [ref=e2220]:
+            - button "Archer Physical ranged attack with a fast arrow projectile." [ref=e2221] [cursor=pointer]:
+              - generic [ref=e2222]:
+                - generic [ref=e2223]: Archer
+                - img [ref=e2224]
+              - paragraph [ref=e2226]: Physical ranged attack with a fast arrow projectile.
+            - button "Mage High magic damage projectile that travels slower but hits harder." [ref=e2227] [cursor=pointer]:
+              - generic [ref=e2228]:
+                - generic [ref=e2229]: Mage
+                - img [ref=e2230]
+              - paragraph [ref=e2233]: High magic damage projectile that travels slower but hits harder.
+            - button "Warrior Short melee hitbox arc with high defensive frontline stats." [ref=e2234] [cursor=pointer]:
+              - generic [ref=e2235]:
+                - generic [ref=e2236]: Warrior
+                - img [ref=e2237]
+              - paragraph [ref=e2246]: Short melee hitbox arc with high defensive frontline stats.
+      - generic [ref=e2249]:
+        - generic [ref=e2250]:
+          - generic "Weapon" [ref=e2252] [cursor=pointer]:
+            - generic [ref=e2253]: Weapon
+          - generic [ref=e2255]:
+            - generic "Open in window" [ref=e2256] [cursor=pointer]
+            - generic "Maximise" [ref=e2257] [cursor=pointer]
+            - generic "Close" [ref=e2258] [cursor=pointer]
+        - generic [ref=e2264]:
+          - heading "Weapon" [level=2] [ref=e2265]
+          - generic [ref=e2266]:
+            - generic [ref=e2267]:
+              - img [ref=e2547]
+              - generic [ref=e2270]:
+                - paragraph [ref=e2271]: sword
+                - paragraph [ref=e2272]: Sword Arc
+            - paragraph [ref=e2273]: Short melee hitbox arc with high defensive frontline stats.
+    - generic [ref=e2276]:
+      - generic [ref=e2277]:
+        - generic [ref=e2278]:
+          - generic "Character Preview" [ref=e2280] [cursor=pointer]:
+            - generic [ref=e2281]: Character Preview
+          - generic [ref=e2283]:
+            - generic "Open in window" [ref=e2284] [cursor=pointer]
+            - generic "Maximise" [ref=e2285] [cursor=pointer]
+            - generic "Close" [ref=e2286] [cursor=pointer]
+        - generic [ref=e2292]:
+          - generic [ref=e2293]:
+            - generic [ref=e2296]:
+              - generic: PLAYER START
+            - generic [ref=e2297]:
+              - generic: FORWARD -Z
+            - button "DUMMY hp=243/260 lastHit=17" [ref=e2556] [cursor=pointer]:
+              - generic [ref=e2301]: DUMMY
+              - generic [ref=e2304]: hp=243/260
+              - generic [ref=e2305]: lastHit=17
+            - generic [ref=e2306]:
+              - generic: DIST 2.85
+            - generic [ref=e2557]:
+              - generic: COMBO FIELD
+          - generic:
+            - generic:
+              - generic: AI Test HUD
+              - generic: debug=on
+            - paragraph: class=warrior
+            - paragraph: action=idle grounded=true
+            - paragraph: pos=0.00, 0.00, 0.00
+            - paragraph: vel=0.00, 0.00, 0.00 speed=0.00
+            - paragraph: dummy.hp=243/260 dist=2.85 lastHit=17
+            - paragraph: projectiles=0 arcs=0
+            - paragraph: melee=idle
+          - generic:
+            - paragraph: "controls: WASD move, Space jump"
+            - paragraph: "scene: cyan=start, amber=dummy, white=line=distance, blue=combo field, rose=active hit"
+      - generic [ref=e2309]:
+        - generic [ref=e2310]:
+          - generic "Event Log" [ref=e2312] [cursor=pointer]:
+            - generic [ref=e2313]: Event Log
+          - generic [ref=e2315]:
+            - generic "Open in window" [ref=e2316] [cursor=pointer]
+            - generic "Maximise" [ref=e2317] [cursor=pointer]
+            - generic "Close" [ref=e2318] [cursor=pointer]
+        - generic [ref=e2324]:
+          - heading "Dev Log" [level=2] [ref=e2325]
+          - generic [ref=e2326]:
+            - generic [ref=e2327]: Newest first. Short machine-readable entries.
+            - generic [ref=e2328]:
+              - paragraph [ref=e2558]: 01[combat.hit] class=warrior step=1 label="Combo 1" dmg=17 dummyHp=243/260
+              - paragraph [ref=e2559]: 02[combat.start] class=warrior step=1 label="Combo 1"
+              - paragraph [ref=e2560]: 03[class] id=warrior
+              - paragraph [ref=e2561]: 04[boot] ready
+              - paragraph [ref=e2562]: 05[hint] move=WASD jump=Space attack=button
+    - generic [ref=e2333]:
+      - generic [ref=e2334]:
+        - generic [ref=e2335]:
+          - generic "Stats" [ref=e2337] [cursor=pointer]:
+            - generic [ref=e2338]: Stats
+          - generic [ref=e2340]:
+            - generic "Open in window" [ref=e2341] [cursor=pointer]
+            - generic "Maximise" [ref=e2342] [cursor=pointer]
+            - generic "Close" [ref=e2343] [cursor=pointer]
+        - generic [ref=e2349]:
+          - heading "Stats Table" [level=2] [ref=e2350]
+          - generic [ref=e2351]:
+            - generic [ref=e2352]:
+              - generic [ref=e2353]: Health
+              - generic [ref=e2354]: "120"
+            - generic [ref=e2355]:
+              - generic [ref=e2356]: Speed
+              - generic [ref=e2357]: "5.6"
+            - generic [ref=e2358]:
+              - generic [ref=e2359]: Defense
+              - generic [ref=e2360]: "12"
+            - generic [ref=e2361]:
+              - generic [ref=e2362]: Physical DMG
+              - generic [ref=e2363]: "19"
+            - generic [ref=e2364]:
+              - generic [ref=e2365]: Magic DMG
+              - generic [ref=e2366]: "1"
+            - generic [ref=e2367]:
+              - generic [ref=e2368]: Range
+              - generic [ref=e2369]: "2"
+      - generic [ref=e2372]:
+        - generic [ref=e2373]:
+          - generic "Movement Test" [ref=e2375] [cursor=pointer]:
+            - generic [ref=e2376]: Movement Test
+          - generic [ref=e2378]:
+            - generic "Open in window" [ref=e2379] [cursor=pointer]
+            - generic "Maximise" [ref=e2380] [cursor=pointer]
+            - generic "Close" [ref=e2381] [cursor=pointer]
+        - generic [ref=e2387]:
+          - heading "Movement System" [level=2] [ref=e2388]
+          - generic [ref=e2389]:
+            - button "Hop Test" [ref=e2390] [cursor=pointer]:
+              - img [ref=e2391]
+              - text: Hop Test
+            - button "Jump" [ref=e2393] [cursor=pointer]:
+              - img [ref=e2394]
+              - text: Jump
+            - button "Hurt" [ref=e2396] [cursor=pointer]:
+              - img [ref=e2397]
+              - text: Hurt
+          - generic [ref=e2399]:
+            - paragraph [ref=e2400]: WASD movement
+            - paragraph [ref=e2401]: Space jump
+            - paragraph [ref=e2402]: "Action: idle"
+            - paragraph [ref=e2403]: "Position: 0.00, 0.00, 0.00"
+            - paragraph [ref=e2404]: "Horizontal speed: 0.00"
+            - paragraph [ref=e2405]: "Grounded: true"
+      - generic [ref=e2408]:
+        - generic [ref=e2409]:
+          - generic "Combat Test" [ref=e2411] [cursor=pointer]:
+            - generic [ref=e2412]: Combat Test
+          - generic [ref=e2414]:
+            - generic "Open in window" [ref=e2415] [cursor=pointer]
+            - generic "Maximise" [ref=e2416] [cursor=pointer]
+            - generic "Close" [ref=e2417] [cursor=pointer]
+        - generic [ref=e2423]:
+          - heading "Combat System" [level=2] [ref=e2424]
+          - button "Test Sword Arc" [ref=e2563] [cursor=pointer]:
+            - img [ref=e2426]
+            - text: Test Sword Arc
+          - generic [ref=e2428]:
+            - button "Hide Debug" [ref=e2429] [cursor=pointer]:
+              - img [ref=e2430]
+              - text: Hide Debug
+            - button "Reset Dummy" [ref=e2433] [cursor=pointer]:
+              - img [ref=e2434]
+              - text: Reset Dummy
+          - generic [ref=e2437]: Three-step grounded combo. Blue shows design range, rose shows active hitbox, white line shows exact dummy distance.
+          - generic [ref=e2438]:
+            - paragraph [ref=e2439]: "Dummy HP: 243/260"
+            - paragraph [ref=e2440]: "Melee step: idle"
+            - paragraph [ref=e2441]: "Queued: false"
+      - generic [ref=e2444]:
+        - generic [ref=e2445]:
+          - generic "Weapon Tuning" [ref=e2447] [cursor=pointer]:
+            - generic [ref=e2448]: Weapon Tuning
+          - generic [ref=e2450]:
+            - generic "Open in window" [ref=e2451] [cursor=pointer]
+            - generic "Maximise" [ref=e2452] [cursor=pointer]
+            - generic "Close" [ref=e2453] [cursor=pointer]
+        - generic [ref=e2459]:
+          - generic [ref=e2460]:
+            - heading "Weapon Tuning" [level=2] [ref=e2461]
+            - button "Reset" [ref=e2462] [cursor=pointer]:
+              - img [ref=e2463]
+              - text: Reset
+          - generic [ref=e2466]:
+            - button "Bow" [ref=e2467] [cursor=pointer]:
+              - img [ref=e2468]
+              - text: Bow
+            - button "Staff" [ref=e2470] [cursor=pointer]:
+              - img [ref=e2471]
+              - text: Staff
+            - button "Sword" [ref=e2474] [cursor=pointer]:
+              - img [ref=e2475]
+              - text: Sword
+          - generic [ref=e2484]:
+            - button "Auto" [ref=e2485] [cursor=pointer]
+            - button "Default" [ref=e2486] [cursor=pointer]:
+              - img [ref=e2487]
+              - text: Default
+            - button "Attack" [ref=e2490] [cursor=pointer]:
+              - img [ref=e2491]
+              - text: Attack
+          - button "Test Warrior Swing" [ref=e2494] [cursor=pointer]:
+            - img [ref=e2495]
+            - text: Test Warrior Swing
+          - generic [ref=e2497]:
+            - generic [ref=e2498]:
+              - heading "Default pose" [level=3] [ref=e2499]
+              - button "Start Editing" [ref=e2500] [cursor=pointer]:
+                - img [ref=e2501]
+                - text: Start Editing
+            - generic [ref=e2504]:
+              - text: Position
+              - generic [ref=e2505]:
+                - spinbutton "Position X" [ref=e2506]: "-1.214"
+                - spinbutton "Position Y" [ref=e2507]: "1.267"
+                - spinbutton "Position Z" [ref=e2508]: "0.263"
+            - generic [ref=e2509]:
+              - text: Rotation
+              - generic [ref=e2510]:
+                - spinbutton "Rotation X" [ref=e2511]: "-1.497"
+                - spinbutton "Rotation Y" [ref=e2512]: "-0.916"
+                - spinbutton "Rotation Z" [ref=e2513]: "2.373"
+            - generic [ref=e2514]:
+              - text: Scale
+              - generic [ref=e2515]:
+                - spinbutton "Scale X" [ref=e2516]: "1"
+                - spinbutton "Scale Y" [ref=e2517]: "1"
+                - spinbutton "Scale Z" [ref=e2518]: "1"
+          - generic [ref=e2519]:
+            - generic [ref=e2520]:
+              - heading "Attack pose" [level=3] [ref=e2521]
+              - button "Start Editing" [ref=e2522] [cursor=pointer]:
+                - img [ref=e2523]
+                - text: Start Editing
+            - generic [ref=e2526]:
+              - text: Position
+              - generic [ref=e2527]:
+                - spinbutton "Position X" [ref=e2528]: "-0.318"
+                - spinbutton "Position Y" [ref=e2529]: "1.306"
+                - spinbutton "Position Z" [ref=e2530]: "-0.942"
+            - generic [ref=e2531]:
+              - text: Rotation
+              - generic [ref=e2532]:
+                - spinbutton "Rotation X" [ref=e2533]: "0.12"
+                - spinbutton "Rotation Y" [ref=e2534]: "-0.52"
+                - spinbutton "Rotation Z" [ref=e2535]: "1.01"
+            - generic [ref=e2536]:
+              - text: Scale
+              - generic [ref=e2537]:
+                - spinbutton "Scale X" [ref=e2538]: "1"
+                - spinbutton "Scale Y" [ref=e2539]: "1"
+                - spinbutton "Scale Z" [ref=e2540]: "1"
+          - button "Save to files" [ref=e2541] [cursor=pointer]:
+            - img [ref=e2542]
+            - text: Save to files
+          - generic [ref=e2546]: Coordinates are relative to the slime body. Rotation uses radians. Scene gizmos edit position and rotation; scale stays numeric-only.

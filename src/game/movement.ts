@@ -15,26 +15,30 @@ export function simulateSlimeMotion(motion: SlimeMotionState, input: MovementInp
   const strafe = clampInput(input.strafe);
   const moving = Math.abs(forward) + Math.abs(strafe) > 0.05;
   const speed = stats.speed;
+  const attackLocked = motion.action === 'attack' && motion.actionTimer > 0;
+  const hurtLocked = motion.action === 'hurt' && motion.actionTimer > 0;
+  const movementLocked = hurtLocked;
 
   const desiredX = strafe * speed;
   const desiredZ = -forward * speed;
   const control = motion.grounded ? 12 : 4.5;
+  const attackMoveMultiplier = hurtLocked ? 0.25 : attackLocked ? 0.78 : 1;
   let velocity: [number, number, number] = [
-    approach(motion.velocity[0], desiredX, control, dt),
+    approach(motion.velocity[0], movementLocked ? 0 : desiredX * attackMoveMultiplier, control, dt),
     motion.velocity[1],
-    approach(motion.velocity[2], desiredZ, control, dt),
+    approach(motion.velocity[2], movementLocked ? motion.velocity[2] : desiredZ * attackMoveMultiplier, control, dt),
   ];
   let grounded = motion.grounded;
   let action = motion.action;
   let actionTimer = Math.max(0, motion.actionTimer - dt);
 
-  if (grounded && moving) {
+  if (!attackLocked && !hurtLocked && grounded && moving) {
     const horizontalSpeed = Math.hypot(velocity[0], velocity[2]);
-    action = horizontalSpeed > speed * 0.32 ? 'jump' : 'crouch';
+    action = horizontalSpeed > speed * 0.18 ? 'move' : 'crouch';
     actionTimer = Math.max(actionTimer, 0.1);
   }
 
-  if (grounded && input.jump) {
+  if (!hurtLocked && grounded && input.jump) {
     velocity = [velocity[0], 8.5, velocity[2]];
     grounded = false;
     action = 'jump';
@@ -57,7 +61,7 @@ export function simulateSlimeMotion(motion: SlimeMotionState, input: MovementInp
     if (!grounded && velocity[1] < -1) {
       action = 'land';
       actionTimer = 0.18;
-    } else if (!moving && actionTimer <= 0) {
+    } else if (!moving && actionTimer <= 0 && !attackLocked && !hurtLocked) {
       action = 'idle';
     }
     position = [position[0], 0, position[2]];
@@ -65,13 +69,13 @@ export function simulateSlimeMotion(motion: SlimeMotionState, input: MovementInp
     grounded = true;
   }
 
-  if (!moving && grounded && actionTimer <= 0) {
+  if (!moving && grounded && actionTimer <= 0 && !attackLocked && !hurtLocked) {
     action = 'idle';
   }
 
   const verticalEnergy = clamp(Math.abs(velocity[1]) / 8.5, 0, 1);
-  const squash = action === 'crouch' ? 0.84 : action === 'land' ? 0.66 : action === 'attack' ? 0.9 : 1;
-  const stretch = !grounded ? 1.08 + verticalEnergy * 0.22 : action === 'jump' ? 1.08 : action === 'land' ? 0.84 : action === 'attack' ? 1.06 : 1;
+  const squash = action === 'crouch' ? 0.84 : action === 'land' ? 0.66 : action === 'attack' ? 0.9 : action === 'hurt' ? 0.8 : action === 'move' ? 0.95 : 1;
+  const stretch = !grounded ? 1.08 + verticalEnergy * 0.22 : action === 'jump' ? 1.08 : action === 'land' ? 0.84 : action === 'attack' ? 1.06 : action === 'hurt' ? 1.14 : action === 'move' ? 1.03 : 1;
 
   return {
     position,

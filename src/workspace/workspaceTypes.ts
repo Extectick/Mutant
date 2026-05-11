@@ -1,4 +1,4 @@
-export type WorkspacePreset = 'default' | 'playtest' | 'debug';
+export type WorkspacePreset = 'default' | 'playtest' | 'debug' | 'ai_screenshot';
 
 export type WorkspacePanelId =
   | 'character_preview'

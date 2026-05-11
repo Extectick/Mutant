@@ -1,0 +1,129 @@
+- generic [ref=e1684]:
+  - banner [ref=e1685]:
+    - generic [ref=e1686]:
+      - img [ref=e1687]
+      - heading "RPG Slime Configurator" [level=1] [ref=e1689]
+    - combobox [ref=e1690]:
+      - option "Default"
+      - option "Playtest"
+      - option "Debug"
+      - option "AI Screenshot" [selected]
+    - button "Save Layout" [ref=e1691] [cursor=pointer]
+    - button "Reset Layout" [ref=e1692] [cursor=pointer]
+    - button "Restore Panels" [ref=e1693] [cursor=pointer]
+    - button "Close Popouts" [ref=e1694] [cursor=pointer]
+    - textbox "Project name" [ref=e1695]: RPG Slime Phase 1
+    - button "Test Attack" [ref=e1696] [cursor=pointer]:
+      - img [ref=e1697]
+      - text: Test Attack
+    - generic [ref=e1706]:
+      - button "Save UI" [ref=e1707] [cursor=pointer]:
+        - img [ref=e1708]
+        - text: Save UI
+      - button "Export Project" [ref=e1712] [cursor=pointer]:
+        - img [ref=e1713]
+        - text: Export Project
+      - button "Capturing..." [disabled] [ref=e2080]:
+        - img [ref=e1717]
+        - text: Capturing...
+      - button "Batch AI Shots" [disabled] [ref=e1720]:
+        - img [ref=e1721]
+        - text: Batch AI Shots
+      - button "Batch QA Shots" [disabled] [ref=e1724]:
+        - img [ref=e1725]
+        - text: Batch QA Shots
+      - button "Reset" [ref=e1728] [cursor=pointer]:
+        - img [ref=e1729]
+        - text: Reset
+  - generic [ref=e2082]:
+    - generic [ref=e2083]:
+      - generic [ref=e2084]:
+        - generic "Character Preview" [ref=e2086] [cursor=pointer]:
+          - generic [ref=e2087]: Character Preview
+        - generic [ref=e2089]:
+          - generic "Open in window" [ref=e2090] [cursor=pointer]
+          - generic "Maximise" [ref=e2091] [cursor=pointer]
+          - generic "Close" [ref=e2092] [cursor=pointer]
+      - generic [ref=e2098]:
+        - generic [ref=e2099]:
+          - generic [ref=e2102]:
+            - generic: PLAYER START
+          - generic [ref=e2103]:
+            - generic: FORWARD -Z
+          - button "DUMMY hp=260/260 click=reset" [ref=e2106] [cursor=pointer]:
+            - generic [ref=e2107]: DUMMY
+            - generic [ref=e2110]: hp=260/260
+            - generic [ref=e2111]: click=reset
+          - generic [ref=e2112]:
+            - generic: DIST 2.70
+        - generic:
+          - generic:
+            - generic: AI Screenshot Mode
+            - generic: debug=on
+          - paragraph: class=archer
+          - paragraph: action=idle grounded=true
+          - paragraph: pos=0.10, 0.00, -0.15
+          - paragraph: vel=0.02, 0.00, -0.03 speed=0.04
+          - paragraph: dummy.hp=260/260 dist=2.70 lastHit=0
+          - paragraph: projectiles=0 arcs=0
+          - paragraph: melee=idle
+          - paragraph: capture=scene+hud only status=capturing
+          - paragraph: scenario=qa/archer/move_drift
+          - paragraph: note=diagonal motion drift, internal weapon stability, floor contact
+    - generic [ref=e2115]:
+      - generic [ref=e2116]:
+        - generic [ref=e2117]:
+          - generic "Combat Test" [ref=e2119] [cursor=pointer]:
+            - generic [ref=e2120]: Combat Test
+          - generic [ref=e2122]:
+            - generic "Open in window" [ref=e2123] [cursor=pointer]
+            - generic "Maximise" [ref=e2124] [cursor=pointer]
+            - generic "Close" [ref=e2125] [cursor=pointer]
+        - generic [ref=e2131]:
+          - heading "Combat System" [level=2] [ref=e2132]
+          - button "Test Arrow Shot" [ref=e2133] [cursor=pointer]:
+            - img [ref=e2134]
+            - text: Test Arrow Shot
+          - generic [ref=e2136]:
+            - button "Hide Debug" [ref=e2137] [cursor=pointer]:
+              - img [ref=e2138]
+              - text: Hide Debug
+            - button "Reset Dummy" [ref=e2141] [cursor=pointer]:
+              - img [ref=e2142]
+              - text: Reset Dummy
+          - generic [ref=e2145]: Spawns a physical arrow projectile.
+          - generic [ref=e2146]:
+            - paragraph [ref=e2147]: "Dummy HP: 260/260"
+            - paragraph [ref=e2148]: "Melee step: idle"
+            - paragraph [ref=e2149]: "Queued: false"
+      - generic [ref=e2152]:
+        - generic [ref=e2153]:
+          - generic "Event Log" [ref=e2155] [cursor=pointer]:
+            - generic [ref=e2156]: Event Log
+          - generic [ref=e2158]:
+            - generic "Open in window" [ref=e2159] [cursor=pointer]
+            - generic "Maximise" [ref=e2160] [cursor=pointer]
+            - generic "Close" [ref=e2161] [cursor=pointer]
+        - generic [ref=e2167]:
+          - heading "Dev Log" [level=2] [ref=e2168]
+          - generic [ref=e2169]:
+            - generic [ref=e2170]: Newest first. Short machine-readable entries.
+            - generic [ref=e2171]:
+              - paragraph [ref=e2172]: 01[workspace] preset=ai_screenshot
+              - paragraph [ref=e2173]: 02[boot] ready
+              - paragraph [ref=e2174]: 03[hint] move=WASD jump=Space attack=button
+      - generic [ref=e2177]:
+        - generic [ref=e2178]:
+          - generic "Debug" [ref=e2180] [cursor=pointer]:
+            - generic [ref=e2181]: Debug
+          - generic [ref=e2183]:
+            - generic "Open in window" [ref=e2184] [cursor=pointer]
+            - generic "Maximise" [ref=e2185] [cursor=pointer]
+            - generic "Close" [ref=e2186] [cursor=pointer]
+        - generic [ref=e2192]:
+          - generic [ref=e2193]:
+            - heading "Debug" [level=2] [ref=e2194]
+            - button "Off" [ref=e2195] [cursor=pointer]
+          - generic [ref=e2196]: "{ \"class\": \"archer\", \"action\": \"idle\", \"grounded\": true, \"position\": [ \"0.10\", \"0.00\", \"-0.15\" ], \"velocity\": [ \"0.02\", \"0.00\", \"-0.03\" ], \"horizontalSpeed\": \"0.04\", \"projectiles\": 0, \"meleeArcs\": 0, \"comboRestartTimer\": \"0.00\", \"melee\": null, \"dummy\": { \"hp\": \"260/260\", \"distance\": \"2.70\", \"hitFlash\": \"0.00\", \"lastDamage\": 0 }, \"showCombatDebug\": true, \"aiScreenshotStatus\": \"capturing\", \"aiScreenshotLabel\": \"qa/archer/move_drift\" }"
+          - group [ref=e2197]:
+            - generic "Full snapshot" [ref=e2198] [cursor=pointer]

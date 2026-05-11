@@ -31,7 +31,13 @@ export function createPanelConfig(id: WorkspacePanelId, size?: number) {
 }
 
 export function getWorkspaceLayout(preset: WorkspacePreset): LayoutConfig {
-  const root = preset === 'playtest' ? playtestRoot() : preset === 'debug' ? debugRoot() : defaultRoot();
+  const root = preset === 'playtest'
+    ? playtestRoot()
+    : preset === 'debug'
+      ? debugRoot()
+      : preset === 'ai_screenshot'
+        ? aiScreenshotRoot()
+        : defaultRoot();
 
   return {
     root,
@@ -119,6 +125,24 @@ function debugRoot() {
         type: 'column',
         size: '38%',
         content: [createPanelConfig('debug'), createPanelConfig('weapon_tuning'), createPanelConfig('stats_table'), createPanelConfig('weapon_preview')],
+      },
+    ],
+  };
+}
+
+function aiScreenshotRoot() {
+  return {
+    type: 'row',
+    content: [
+      createPanelConfig('character_preview', 76),
+      {
+        type: 'column',
+        size: '24%',
+        content: [
+          createPanelConfig('combat_test', 22),
+          createPanelConfig('event_log', 30),
+          createPanelConfig('debug', 48),
+        ],
       },
     ],
   };

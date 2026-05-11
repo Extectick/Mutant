@@ -52,6 +52,14 @@ export type MeleeArcState = {
   id: string;
   life: number;
   duration: number;
+  comboIndex: number;
+  direction: number;
+  radius: number;
+  verticalLift: number;
+  forwardOffset: number;
+  hitOffset: [number, number, number];
+  hitAngle: number;
+  hitRange: number;
 };
 
 export type SlimeMotionState = {
@@ -60,7 +68,7 @@ export type SlimeMotionState = {
   grounded: boolean;
   squash: number;
   stretch: number;
-  action: 'idle' | 'crouch' | 'jump' | 'land' | 'attack';
+  action: 'idle' | 'move' | 'crouch' | 'jump' | 'land' | 'attack' | 'hurt';
   actionTimer: number;
 };
 
@@ -68,4 +76,36 @@ export type MovementInput = {
   forward: number;
   strafe: number;
   jump: boolean;
+};
+
+export type MeleeHitboxState = {
+  active: boolean;
+  range: number;
+  angle: number;
+  radius: number;
+  offset: [number, number, number];
+};
+
+export type ActiveMeleeAttackState = {
+  comboIndex: number;
+  label: string;
+  elapsed: number;
+  duration: number;
+  hitStart: number;
+  hitEnd: number;
+  chainStart: number;
+  queued: boolean;
+  hitApplied: boolean;
+  direction: number;
+  bodyTilt: number;
+  impactScale: number;
+  hitbox: MeleeHitboxState;
+};
+
+export type TrainingDummyState = {
+  position: [number, number, number];
+  health: number;
+  maxHealth: number;
+  hitFlash: number;
+  lastDamage: number;
 };

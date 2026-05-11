@@ -1,0 +1,116 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e6]
+      - heading "RPG Slime Configurator" [level=1] [ref=e8]
+    - combobox [ref=e9]:
+      - option "Default" [selected]
+      - option "Playtest"
+      - option "Debug"
+    - button "Save Layout" [ref=e10] [cursor=pointer]
+    - button "Reset Layout" [ref=e11] [cursor=pointer]
+    - button "Restore Panels" [ref=e12] [cursor=pointer]
+    - button "Close Popouts" [ref=e13] [cursor=pointer]
+    - textbox "Project name" [ref=e14]: RPG Slime Phase 1
+    - button "Test Attack" [ref=e15] [cursor=pointer]:
+      - img [ref=e16]
+      - text: Test Attack
+    - generic [ref=e25]:
+      - button "Save UI" [ref=e26] [cursor=pointer]:
+        - img [ref=e27]
+        - text: Save UI
+      - button "Export Project" [ref=e31] [cursor=pointer]:
+        - img [ref=e32]
+        - text: Export Project
+      - button "Reset" [ref=e35] [cursor=pointer]:
+        - img [ref=e36]
+        - text: Reset
+  - generic [ref=e41]:
+    - generic [ref=e42]:
+      - generic [ref=e43]:
+        - generic [ref=e44]:
+          - generic "Class Selector" [ref=e46] [cursor=pointer]:
+            - generic [ref=e47]: Class Selector
+          - generic [ref=e49]:
+            - generic "Open in window" [ref=e50] [cursor=pointer]
+            - generic "Maximise" [ref=e51] [cursor=pointer]
+            - generic "Close" [ref=e52] [cursor=pointer]
+        - generic [ref=e58]:
+          - heading "Character Classes" [level=2] [ref=e59]
+          - generic [ref=e60]:
+            - button "Archer Physical ranged attack with a fast arrow projectile." [ref=e61] [cursor=pointer]:
+              - generic [ref=e62]:
+                - generic [ref=e63]: Archer
+                - img [ref=e64]
+              - paragraph [ref=e66]: Physical ranged attack with a fast arrow projectile.
+            - button "Mage High magic damage projectile that travels slower but hits harder." [ref=e67] [cursor=pointer]:
+              - generic [ref=e68]:
+                - generic [ref=e69]: Mage
+                - img [ref=e70]
+              - paragraph [ref=e73]: High magic damage projectile that travels slower but hits harder.
+            - button "Warrior Short melee hitbox arc with high defensive frontline stats." [ref=e74] [cursor=pointer]:
+              - generic [ref=e75]:
+                - generic [ref=e76]: Warrior
+                - img [ref=e77]
+              - paragraph [ref=e86]: Short melee hitbox arc with high defensive frontline stats.
+      - generic [ref=e89]:
+        - generic [ref=e90]:
+          - generic "Weapon" [ref=e92] [cursor=pointer]:
+            - generic [ref=e93]: Weapon
+          - generic [ref=e95]:
+            - generic "Open in window" [ref=e96] [cursor=pointer]
+            - generic "Maximise" [ref=e97] [cursor=pointer]
+            - generic "Close" [ref=e98] [cursor=pointer]
+        - generic [ref=e104]:
+          - heading "Weapon" [level=2] [ref=e105]
+          - generic [ref=e106]:
+            - generic [ref=e107]:
+              - img [ref=e108]
+              - generic [ref=e110]:
+                - paragraph [ref=e111]: bow
+                - paragraph [ref=e112]: Arrow Shot
+            - paragraph [ref=e113]: Physical ranged attack with a fast arrow projectile.
+    - generic [ref=e116]:
+      - generic [ref=e118]:
+        - generic "Character Preview" [ref=e120] [cursor=pointer]:
+          - generic [ref=e121]: Character Preview
+        - generic [ref=e123]:
+          - generic "Open in window" [ref=e124] [cursor=pointer]
+          - generic "Maximise" [ref=e125] [cursor=pointer]
+          - generic "Close" [ref=e126] [cursor=pointer]
+      - generic [ref=e134]:
+        - generic "Event Log" [ref=e136] [cursor=pointer]:
+          - generic [ref=e137]: Event Log
+        - generic [ref=e139]:
+          - generic "Open in window" [ref=e140] [cursor=pointer]
+          - generic "Maximise" [ref=e141] [cursor=pointer]
+          - generic "Close" [ref=e142] [cursor=pointer]
+    - generic [ref=e149]:
+      - generic [ref=e151]:
+        - generic "Stats" [ref=e153] [cursor=pointer]:
+          - generic [ref=e154]: Stats
+        - generic [ref=e156]:
+          - generic "Open in window" [ref=e157] [cursor=pointer]
+          - generic "Maximise" [ref=e158] [cursor=pointer]
+          - generic "Close" [ref=e159] [cursor=pointer]
+      - generic [ref=e167]:
+        - generic "Movement Test" [ref=e169] [cursor=pointer]:
+          - generic [ref=e170]: Movement Test
+        - generic [ref=e172]:
+          - generic "Open in window" [ref=e173] [cursor=pointer]
+          - generic "Maximise" [ref=e174] [cursor=pointer]
+          - generic "Close" [ref=e175] [cursor=pointer]
+      - generic [ref=e183]:
+        - generic "Combat Test" [ref=e185] [cursor=pointer]:
+          - generic [ref=e186]: Combat Test
+        - generic [ref=e188]:
+          - generic "Open in window" [ref=e189] [cursor=pointer]
+          - generic "Maximise" [ref=e190] [cursor=pointer]
+          - generic "Close" [ref=e191] [cursor=pointer]
+      - generic [ref=e199]:
+        - generic "Weapon Tuning" [ref=e201] [cursor=pointer]:
+          - generic [ref=e202]: Weapon Tuning
+        - generic [ref=e204]:
+          - generic "Open in window" [ref=e205] [cursor=pointer]
+          - generic "Maximise" [ref=e206] [cursor=pointer]
+          - generic "Close" [ref=e207] [cursor=pointer]

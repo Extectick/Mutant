@@ -21,7 +21,11 @@ export function PanelScroll({ children }: { children: React.ReactNode }) {
 }
 
 export function CharacterPreviewPanel() {
-  return <ConfiguratorScene />;
+  return (
+    <div id="ai-screenshot-target" className="h-full min-h-0">
+      <ConfiguratorScene />
+    </div>
+  );
 }
 
 export function ClassSelectorPanel() {
@@ -96,18 +100,22 @@ export function StatsTablePanel() {
 export function MovementTestPanel() {
   const triggerMoveTest = useConfiguratorStore((state) => state.triggerMoveTest);
   const triggerJumpTest = useConfiguratorStore((state) => state.triggerJumpTest);
+  const triggerHurtTest = useConfiguratorStore((state) => state.triggerHurtTest);
   const motion = useConfiguratorStore((state) => state.motion);
   return (
     <section className="space-y-3">
       <h2 className="panel-title">Movement System</h2>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <Button icon={<Activity className="size-4" />} onClick={triggerMoveTest}>Hop Test</Button>
         <Button icon={<ArrowUp className="size-4" />} onClick={triggerJumpTest}>Jump</Button>
+        <Button icon={<Flame className="size-4" />} onClick={triggerHurtTest}>Hurt</Button>
       </div>
       <div className="rounded border border-slate-700 bg-slate-950/70 p-3 font-mono text-xs text-slate-300">
         <p>WASD movement</p>
         <p>Space jump</p>
         <p>Action: {motion.action}</p>
+        <p>Position: {motion.position.map((value) => value.toFixed(2)).join(', ')}</p>
+        <p>Horizontal speed: {Math.hypot(motion.velocity[0], motion.velocity[2]).toFixed(2)}</p>
         <p>Grounded: {String(motion.grounded)}</p>
       </div>
     </section>
@@ -117,6 +125,11 @@ export function MovementTestPanel() {
 export function CombatTestPanel() {
   const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
   const triggerAttack = useConfiguratorStore((state) => state.triggerAttack);
+  const activeMeleeAttack = useConfiguratorStore((state) => state.activeMeleeAttack);
+  const dummy = useConfiguratorStore((state) => state.dummy);
+  const showCombatDebug = useConfiguratorStore((state) => state.showCombatDebug);
+  const toggleCombatDebug = useConfiguratorStore((state) => state.toggleCombatDebug);
+  const resetDummy = useConfiguratorStore((state) => state.resetDummy);
   const definition = slimeClasses[selectedClassId];
   return (
     <section className="space-y-3">
@@ -124,10 +137,21 @@ export function CombatTestPanel() {
       <Button icon={<Flame className="size-4" />} variant="primary" className="w-full" onClick={triggerAttack}>
         Test {definition.attackName}
       </Button>
+      <div className="grid grid-cols-2 gap-2">
+        <Button icon={<Eye className="size-4" />} variant={showCombatDebug ? 'primary' : 'secondary'} onClick={toggleCombatDebug}>
+          {showCombatDebug ? 'Hide Debug' : 'Show Debug'}
+        </Button>
+        <Button icon={<RotateCcw className="size-4" />} onClick={resetDummy}>Reset Dummy</Button>
+      </div>
       <div className="rounded border border-slate-700 bg-slate-950/70 p-3 text-sm leading-6 text-slate-300">
         {selectedClassId === 'warrior'
-          ? 'Swings the sword in front of the slime, shows a slash tracer, then sheathes it back into the body after 3 seconds.'
+          ? 'Three-step grounded combo. Blue shows design range, rose shows active hitbox, white line shows exact dummy distance.'
           : `Spawns a ${definition.projectileKind === 'arrow' ? 'physical arrow' : 'magic orb'} projectile.`}
+      </div>
+      <div className="rounded border border-slate-700 bg-slate-950/70 p-3 font-mono text-xs text-slate-300">
+        <p>Dummy HP: {dummy.health}/{dummy.maxHealth}</p>
+        <p>Melee step: {activeMeleeAttack ? `${activeMeleeAttack.comboIndex + 1} - ${activeMeleeAttack.label}` : 'idle'}</p>
+        <p>Queued: {activeMeleeAttack ? String(activeMeleeAttack.queued) : 'false'}</p>
       </div>
     </section>
   );
@@ -315,9 +339,17 @@ export function EventLogPanel() {
   const log = useConfiguratorStore((state) => state.log);
   return (
     <section className="space-y-3">
-      <h2 className="panel-title">Event Log</h2>
-      <div className="space-y-1 font-mono text-xs text-slate-400">
-        {log.map((entry, index) => <p key={`${entry}-${index}`}>{entry}</p>)}
+      <h2 className="panel-title">Dev Log</h2>
+      <div className="rounded border border-slate-700 bg-slate-950/70 p-3">
+        <div className="mb-2 font-mono text-[11px] text-slate-500">Newest first. Short machine-readable entries.</div>
+        <div className="space-y-1 font-mono text-xs text-slate-300">
+          {log.map((entry, index) => (
+            <p key={`${entry}-${index}`} className="break-all">
+              <span className="mr-2 text-slate-500">{String(index + 1).padStart(2, '0')}</span>
+              {entry}
+            </p>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -330,13 +362,53 @@ export function DebugPanel() {
   const motion = useConfiguratorStore((state) => state.motion);
   const projectiles = useConfiguratorStore((state) => state.projectiles);
   const meleeArcs = useConfiguratorStore((state) => state.meleeArcs);
-  const warriorSwordReadyTimer = useConfiguratorStore((state) => state.warriorSwordReadyTimer);
+  const activeMeleeAttack = useConfiguratorStore((state) => state.activeMeleeAttack);
+  const comboRestartTimer = useConfiguratorStore((state) => state.comboRestartTimer);
+  const dummy = useConfiguratorStore((state) => state.dummy);
+  const showCombatDebug = useConfiguratorStore((state) => state.showCombatDebug);
+  const aiScreenshotStatus = useConfiguratorStore((state) => state.aiScreenshotStatus);
+  const aiScreenshotLabel = useConfiguratorStore((state) => state.aiScreenshotLabel);
+  const horizontalSpeed = Math.hypot(motion.velocity[0], motion.velocity[2]);
+  const dummyDistance = Math.hypot(dummy.position[0] - motion.position[0], dummy.position[2] - motion.position[2]);
+  const digest = {
+    class: selectedClassId,
+    action: motion.action,
+    grounded: motion.grounded,
+    position: motion.position.map((value) => value.toFixed(2)),
+    velocity: motion.velocity.map((value) => value.toFixed(2)),
+    horizontalSpeed: horizontalSpeed.toFixed(2),
+    projectiles: projectiles.length,
+    meleeArcs: meleeArcs.length,
+    comboRestartTimer: comboRestartTimer.toFixed(2),
+    melee: activeMeleeAttack
+      ? {
+          step: activeMeleeAttack.comboIndex + 1,
+          label: activeMeleeAttack.label,
+          elapsed: activeMeleeAttack.elapsed.toFixed(2),
+          duration: activeMeleeAttack.duration.toFixed(2),
+          queued: activeMeleeAttack.queued,
+          hitbox: activeMeleeAttack.hitbox.active,
+        }
+      : null,
+    dummy: {
+      hp: `${dummy.health}/${dummy.maxHealth}`,
+      distance: dummyDistance.toFixed(2),
+      hitFlash: dummy.hitFlash.toFixed(2),
+      lastDamage: dummy.lastDamage,
+    },
+    showCombatDebug,
+    aiScreenshotStatus,
+    aiScreenshotLabel,
+  };
   const snapshot = {
     selectedClassId,
     motion,
     projectiles,
     meleeArcs,
-    warriorSwordReadyTimer,
+    activeMeleeAttack,
+    comboRestartTimer,
+    dummy,
+    showCombatDebug,
   };
 
   return (
@@ -345,7 +417,11 @@ export function DebugPanel() {
         <h2 className="panel-title">Debug</h2>
         <Button variant={debugMode ? 'primary' : 'secondary'} onClick={toggleDebug}>{debugMode ? 'On' : 'Off'}</Button>
       </div>
-      <pre className="max-h-[42rem] overflow-auto rounded border border-slate-700 bg-slate-950 p-3 text-xs text-cyan-100">{JSON.stringify(snapshot, null, 2)}</pre>
+      <pre className="overflow-auto rounded border border-slate-700 bg-slate-950 p-3 text-xs text-cyan-100">{JSON.stringify(digest, null, 2)}</pre>
+      <details className="rounded border border-slate-700 bg-slate-950/70 p-3 text-xs text-slate-300">
+        <summary className="cursor-pointer font-medium text-slate-100">Full snapshot</summary>
+        <pre className="mt-3 max-h-[36rem] overflow-auto text-cyan-100">{JSON.stringify(snapshot, null, 2)}</pre>
+      </details>
     </section>
   );
 }

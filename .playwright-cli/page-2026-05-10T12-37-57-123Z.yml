@@ -1,0 +1,125 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e6]
+      - heading "RPG Slime Configurator" [level=1] [ref=e8]
+    - combobox [ref=e9]:
+      - option "Default"
+      - option "Playtest"
+      - option "Debug"
+      - option "AI Screenshot" [selected]
+    - button "Save Layout" [ref=e10] [cursor=pointer]
+    - button "Reset Layout" [ref=e11] [cursor=pointer]
+    - button "Restore Panels" [ref=e12] [cursor=pointer]
+    - button "Close Popouts" [ref=e13] [cursor=pointer]
+    - textbox "Project name" [ref=e14]: RPG Slime Phase 1
+    - button "Test Attack" [ref=e15] [cursor=pointer]:
+      - img [ref=e16]
+      - text: Test Attack
+    - generic [ref=e25]:
+      - button "Save UI" [ref=e26] [cursor=pointer]:
+        - img [ref=e27]
+        - text: Save UI
+      - button "Export Project" [ref=e31] [cursor=pointer]:
+        - img [ref=e32]
+        - text: Export Project
+      - button "Capturing..." [disabled] [ref=e392]:
+        - img [ref=e36]
+        - text: Capturing...
+      - button "Batch AI Shots" [disabled] [ref=e39]:
+        - img [ref=e40]
+        - text: Batch AI Shots
+      - button "Reset" [ref=e43] [cursor=pointer]:
+        - img [ref=e44]
+        - text: Reset
+  - generic [ref=e394]:
+    - generic [ref=e395]:
+      - generic [ref=e396]:
+        - generic "Character Preview" [ref=e398] [cursor=pointer]:
+          - generic [ref=e399]: Character Preview
+        - generic [ref=e401]:
+          - generic "Open in window" [ref=e402] [cursor=pointer]
+          - generic "Maximise" [ref=e403] [cursor=pointer]
+          - generic "Close" [ref=e404] [cursor=pointer]
+      - generic [ref=e410]:
+        - generic [ref=e411]:
+          - generic [ref=e414]:
+            - generic: PLAYER START
+          - generic [ref=e415]:
+            - generic: FORWARD -Z
+          - button "DUMMY hp=260/260 click=reset" [ref=e418] [cursor=pointer]:
+            - generic [ref=e419]: DUMMY
+            - generic [ref=e422]: hp=260/260
+            - generic [ref=e423]: click=reset
+          - generic [ref=e424]:
+            - generic: DIST 2.71
+        - generic:
+          - generic:
+            - generic: AI Screenshot Mode
+            - generic: debug=on
+          - paragraph: class=archer
+          - paragraph: action=idle grounded=true
+          - paragraph: pos=0.00, 0.00, -0.14
+          - paragraph: vel=0.00, 0.00, -0.09 speed=0.09
+          - paragraph: dummy.hp=260/260 dist=2.71 lastHit=0
+          - paragraph: projectiles=0 arcs=0
+          - paragraph: melee=idle
+          - paragraph: capture=scene+hud only status=capturing
+          - paragraph: scenario=archer/move
+    - generic [ref=e427]:
+      - generic [ref=e428]:
+        - generic [ref=e429]:
+          - generic "Combat Test" [ref=e431] [cursor=pointer]:
+            - generic [ref=e432]: Combat Test
+          - generic [ref=e434]:
+            - generic "Open in window" [ref=e435] [cursor=pointer]
+            - generic "Maximise" [ref=e436] [cursor=pointer]
+            - generic "Close" [ref=e437] [cursor=pointer]
+        - generic [ref=e443]:
+          - heading "Combat System" [level=2] [ref=e444]
+          - button "Test Arrow Shot" [ref=e445] [cursor=pointer]:
+            - img [ref=e446]
+            - text: Test Arrow Shot
+          - generic [ref=e448]:
+            - button "Hide Debug" [ref=e449] [cursor=pointer]:
+              - img [ref=e450]
+              - text: Hide Debug
+            - button "Reset Dummy" [ref=e453] [cursor=pointer]:
+              - img [ref=e454]
+              - text: Reset Dummy
+          - generic [ref=e457]: Spawns a physical arrow projectile.
+          - generic [ref=e458]:
+            - paragraph [ref=e459]: "Dummy HP: 260/260"
+            - paragraph [ref=e460]: "Melee step: idle"
+            - paragraph [ref=e461]: "Queued: false"
+      - generic [ref=e464]:
+        - generic [ref=e465]:
+          - generic "Event Log" [ref=e467] [cursor=pointer]:
+            - generic [ref=e468]: Event Log
+          - generic [ref=e470]:
+            - generic "Open in window" [ref=e471] [cursor=pointer]
+            - generic "Maximise" [ref=e472] [cursor=pointer]
+            - generic "Close" [ref=e473] [cursor=pointer]
+        - generic [ref=e479]:
+          - heading "Dev Log" [level=2] [ref=e480]
+          - generic [ref=e481]:
+            - generic [ref=e482]: Newest first. Short machine-readable entries.
+            - generic [ref=e483]:
+              - paragraph [ref=e484]: 01[workspace] preset=ai_screenshot
+              - paragraph [ref=e485]: 02[boot] ready
+              - paragraph [ref=e486]: 03[hint] move=WASD jump=Space attack=button
+      - generic [ref=e489]:
+        - generic [ref=e490]:
+          - generic "Debug" [ref=e492] [cursor=pointer]:
+            - generic [ref=e493]: Debug
+          - generic [ref=e495]:
+            - generic "Open in window" [ref=e496] [cursor=pointer]
+            - generic "Maximise" [ref=e497] [cursor=pointer]
+            - generic "Close" [ref=e498] [cursor=pointer]
+        - generic [ref=e504]:
+          - generic [ref=e505]:
+            - heading "Debug" [level=2] [ref=e506]
+            - button "Off" [ref=e507] [cursor=pointer]
+          - generic [ref=e508]: "{ \"class\": \"archer\", \"action\": \"idle\", \"grounded\": true, \"position\": [ \"0.00\", \"0.00\", \"-0.14\" ], \"velocity\": [ \"0.00\", \"0.00\", \"-0.09\" ], \"horizontalSpeed\": \"0.09\", \"projectiles\": 0, \"meleeArcs\": 0, \"comboRestartTimer\": \"0.00\", \"melee\": null, \"dummy\": { \"hp\": \"260/260\", \"distance\": \"2.71\", \"hitFlash\": \"0.00\", \"lastDamage\": 0 }, \"showCombatDebug\": true }"
+          - group [ref=e509]:
+            - generic "Full snapshot" [ref=e510] [cursor=pointer]
