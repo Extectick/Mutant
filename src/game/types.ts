@@ -1,8 +1,15 @@
+export type EntityId = string;
+export type TeamId = 'players' | 'allies' | 'enemies' | 'neutral' | string;
+export type Disposition = 'self' | 'friendly' | 'hostile' | 'neutral';
+
 export type SlimeClassId = 'archer' | 'mage' | 'warrior';
+export type CharacterClassId = SlimeClassId;
+export type CharacterModelId = 'slime';
 
 export type DamageType = 'physical' | 'magic';
 
 export type WeaponKind = 'bow' | 'staff' | 'sword';
+export type WeaponId = WeaponKind;
 
 export type WeaponPose = {
   position: [number, number, number];
@@ -31,6 +38,9 @@ export type SlimeStats = {
 export type SlimeClassDefinition = {
   id: SlimeClassId;
   name: string;
+  defaultWeaponId: WeaponId;
+  defaultModelId: CharacterModelId;
+  tags: string[];
   weapon: WeaponKind;
   attackName: string;
   attackDescription: string;
@@ -40,19 +50,75 @@ export type SlimeClassDefinition = {
   accentColor: string;
 };
 
+export type CharacterModelDefinition = {
+  id: CharacterModelId;
+  name: string;
+  renderer: 'slime';
+  tags: string[];
+};
+
+export type ProjectileAttackProfile = {
+  type: 'projectile';
+  projectileKind: 'arrow' | 'magic_orb';
+  speed: number;
+  life: number;
+  damageType: DamageType;
+  damageScale: number;
+};
+
+export type MeleeComboStepDefinition = {
+  label: string;
+  duration: number;
+  hitStart: number;
+  hitEnd: number;
+  chainStart: number;
+  range: number;
+  angle: number;
+  radius: number;
+  offset: [number, number, number];
+  direction: number;
+  bodyTilt: number;
+  impactScale: number;
+  damageScale: number;
+  visualRadius: number;
+  visualLift: number;
+  visualForwardOffset: number;
+};
+
+export type MeleeAttackProfile = {
+  type: 'melee';
+  combo: readonly MeleeComboStepDefinition[];
+  damageType: DamageType;
+};
+
+export type WeaponDefinition = {
+  id: WeaponId;
+  name: string;
+  attackName: string;
+  attackDescription: string;
+  kind: WeaponKind;
+  tags: string[];
+  compatibleClassTags: string[];
+  poseSetKey: WeaponKind;
+  attack: ProjectileAttackProfile | MeleeAttackProfile;
+};
+
 export type ProjectileState = {
-  id: string;
   kind: 'arrow' | 'magic_orb';
-  position: [number, number, number];
   velocity: [number, number, number];
   life: number;
+  ownerId: EntityId;
+  teamId: TeamId;
+  damage: number;
+  damageType: DamageType;
 };
 
 export type MeleeArcState = {
-  id: string;
+  ownerId: EntityId;
   life: number;
   duration: number;
   comboIndex: number;
+  facingYaw: number;
   direction: number;
   radius: number;
   verticalLift: number;
@@ -76,6 +142,7 @@ export type MovementInput = {
   forward: number;
   strafe: number;
   jump: boolean;
+  cameraYaw?: number;
 };
 
 export type MeleeHitboxState = {
@@ -84,6 +151,7 @@ export type MeleeHitboxState = {
   angle: number;
   radius: number;
   offset: [number, number, number];
+  facingYaw: number;
 };
 
 export type ActiveMeleeAttackState = {
@@ -108,4 +176,75 @@ export type TrainingDummyState = {
   maxHealth: number;
   hitFlash: number;
   lastDamage: number;
+};
+
+export type TransformState = {
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: [number, number, number];
+};
+
+export type IdentityComponent = {
+  id: EntityId;
+  displayName: string;
+};
+
+export type CharacterComponent = {
+  classId: CharacterClassId;
+  modelId: CharacterModelId;
+};
+
+export type HealthComponent = {
+  current: number;
+  max: number;
+  hitFlash: number;
+  lastDamage: number;
+};
+
+export type FactionComponent = {
+  teamId: TeamId;
+};
+
+export type EquipmentComponent = {
+  mainHandWeaponId: WeaponId;
+};
+
+export type CombatComponent = {
+  activeMeleeAttack: ActiveMeleeAttackState | null;
+  comboRestartTimer: number;
+};
+
+export type PlayerControlComponent = {
+  inputSource: 'local';
+};
+
+export type AiControlComponent = {
+  behavior: 'idle' | 'hostile';
+};
+
+export type RenderableComponent = {
+  layer: 'character' | 'projectile' | 'dummy' | 'effect';
+};
+
+export type TargetableComponent = {
+  radius: number;
+};
+
+export type GameEntity = {
+  identity?: IdentityComponent;
+  character?: CharacterComponent;
+  transform?: TransformState;
+  motion?: SlimeMotionState;
+  stats?: SlimeStats;
+  health?: HealthComponent;
+  faction?: FactionComponent;
+  equipment?: EquipmentComponent;
+  combat?: CombatComponent;
+  projectile?: ProjectileState;
+  meleeArc?: MeleeArcState;
+  playerControl?: PlayerControlComponent;
+  aiControl?: AiControlComponent;
+  renderable?: RenderableComponent;
+  targetable?: TargetableComponent;
+  targetDummy?: true;
 };

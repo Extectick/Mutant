@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type React from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, OrbitControls, TransformControls } from '@react-three/drei';
+import { Html, TransformControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { getComboField } from '../game/combat';
+import { getWeaponComboField } from '../game/combat';
 import { slimeClasses } from '../game/classes';
-import type { ActiveMeleeAttackState, MeleeArcState, MovementInput, SlimeMotionState, WeaponKind, WeaponPose, WeaponTuning } from '../game/types';
-import { useConfiguratorStore } from '../store/useConfiguratorStore';
+import { ECS } from '../game/ecsReact';
+import type { ActiveMeleeAttackState, GameEntity, MeleeArcState, MovementInput, SlimeMotionState, WeaponKind, WeaponPose, WeaponTuning } from '../game/types';
+import { selectMeleeArcs, selectProjectiles, selectRenderableCharacters, selectSelectedCharacter, selectTrainingDummy, useConfiguratorStore } from '../store/useConfiguratorStore';
 
 export function ConfiguratorScene() {
-  const showGrid = useConfiguratorStore((state) => state.showGrid);
-  const showAxes = useConfiguratorStore((state) => state.showAxes);
+  const debugMode = useConfiguratorStore((state) => state.debugMode);
   const workspacePreset = useConfiguratorStore((state) => state.workspacePreset);
   const aiScreenshotMode = workspacePreset === 'ai_screenshot';
+  const gameCameraMode = workspacePreset !== 'ai_screenshot';
+  const showDebug = debugMode || aiScreenshotMode;
 
   return (
     <div className="relative h-full min-h-0 overflow-hidden bg-slate-950">
@@ -23,17 +25,18 @@ export function ConfiguratorScene() {
         <directionalLight position={[4, 7, 5]} intensity={1.4} />
         <pointLight position={[-4, 3, -4]} intensity={0.6} color="#67e8f9" />
         <TestArena />
-        {showGrid && <gridHelper args={[10, 20, '#4fc3dc', '#17283a']} position={[0, -0.02, 0]} />}
-        {showAxes && <axesHelper args={[2.5]} />}
+        {showDebug && <gridHelper args={[10, 20, '#4fc3dc', '#17283a']} position={[0, -0.02, 0]} />}
+        {debugMode && <axesHelper args={[2.5]} />}
         <SimulationDriver />
-        <SlimeCharacter />
+        <CharacterLayer />
         <TrainingDummy />
-        <ArenaGuides />
+        {showDebug && <ArenaGuides />}
         <ProjectileLayer />
-        <SceneCameraRig aiScreenshotMode={aiScreenshotMode} />
-        <OrbitControls makeDefault enableDamping dampingFactor={0.08} target={[0, 0.95, -1.35]} enabled={!aiScreenshotMode} />
+        {aiScreenshotMode ? <SceneCameraRig aiScreenshotMode={aiScreenshotMode} /> : <PlayerFollowCameraRig />}
+        {gameCameraMode && <GameInputDriver />}
       </Canvas>
-      <SceneHud />
+      {showDebug && <SceneHud />}
+      {gameCameraMode && <EscMenuOverlay />}
     </div>
   );
 }
@@ -51,21 +54,208 @@ function SceneCameraRig({ aiScreenshotMode }: { aiScreenshotMode: boolean }) {
   return null;
 }
 
+function PlayerFollowCameraRig() {
+  const { camera } = useThree();
+  const player = useConfiguratorStore((state) => {
+    void state.worldRevision;
+    return selectSelectedCharacter(state);
+  });
+  const cameraState = useConfiguratorStore((state) => state.camera);
+  const targetRef = useRef(new THREE.Vector3(0, 0.95, 0));
+  const liftRef = useRef(0);
+
+  useFrame((_, dt) => {
+    const playerPosition = player?.transform?.position ?? [0, 0, 0];
+    const motion = player?.motion;
+    const horizontalSpeed = motion ? Math.hypot(motion.velocity[0], motion.velocity[2]) : 0;
+    const maxSpeed = Math.max(1, player?.stats?.speed ?? 1);
+    const moveFactor = THREE.MathUtils.clamp((horizontalSpeed - maxSpeed * 0.62) / (maxSpeed * 1.2), 0, 1);
+    const airborneFactor = motion && !motion.grounded ? THREE.MathUtils.clamp(0.22 + Math.abs(motion.velocity[1]) / 10, 0, 1) : 0;
+    const closeFactor = THREE.MathUtils.clamp((5.2 - cameraState.targetDistance) / 2.8, 0, 1);
+    const lowAngleFactor = THREE.MathUtils.clamp((0.5 - cameraState.pitch) / 0.34, 0, 1);
+    const desiredLift = Math.max(moveFactor * 0.18, airborneFactor * 0.46, closeFactor * lowAngleFactor * 0.28);
+    liftRef.current = THREE.MathUtils.lerp(liftRef.current, desiredLift, 1 - Math.exp(-3.6 * dt));
+
+    const leadScale = moveFactor * 0.055;
+    const desiredTarget = new THREE.Vector3(
+      playerPosition[0] + (motion?.velocity[0] ?? 0) * leadScale,
+      playerPosition[1] + 0.95 + liftRef.current,
+      playerPosition[2] + (motion?.velocity[2] ?? 0) * leadScale,
+    );
+    const targetAlpha = 1 - Math.exp(-5.2 * dt);
+    targetRef.current.lerp(desiredTarget, targetAlpha);
+
+    const distance = THREE.MathUtils.lerp(cameraState.distance, cameraState.targetDistance, 1 - Math.exp(-8 * dt));
+    if (Math.abs(distance - cameraState.distance) > 0.001) {
+      useConfiguratorStore.setState((state) => ({
+        camera: {
+          ...state.camera,
+          distance,
+        },
+      }));
+    }
+
+    const horizontal = Math.cos(cameraState.pitch) * distance;
+    const offset = new THREE.Vector3(
+      Math.sin(cameraState.yaw) * horizontal,
+      Math.sin(cameraState.pitch) * distance,
+      Math.cos(cameraState.yaw) * horizontal,
+    );
+    const desiredPosition = targetRef.current.clone().add(offset);
+    camera.position.lerp(desiredPosition, 1 - Math.exp(-7.2 * dt));
+    camera.lookAt(targetRef.current);
+    camera.updateProjectionMatrix();
+  });
+
+  return null;
+}
+
+function GameInputDriver() {
+  const { gl } = useThree();
+  const triggerAttack = useConfiguratorStore((state) => state.triggerAttack);
+  const triggerForwardHop = useConfiguratorStore((state) => state.triggerForwardHop);
+  const rotateCamera = useConfiguratorStore((state) => state.rotateCamera);
+  const zoomCamera = useConfiguratorStore((state) => state.zoomCamera);
+  const openEscMenu = useConfiguratorStore((state) => state.openEscMenu);
+  const setGameInputLocked = useConfiguratorStore((state) => state.setGameInputLocked);
+  const weaponEditingActive = useConfiguratorStore((state) => state.weaponEditing.active);
+  const escMenuOpen = useConfiguratorStore((state) => state.escMenuOpen);
+  const altHeldRef = useRef(false);
+  const wasLockedRef = useRef(false);
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const requestLock = () => {
+      if (weaponEditingActive || useConfiguratorStore.getState().escMenuOpen || altHeldRef.current) return;
+      void canvas.requestPointerLock();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button === 0) {
+        if (document.pointerLockElement === canvas) {
+          triggerAttack();
+          event.preventDefault();
+          return;
+        }
+        requestLock();
+      }
+    };
+    const onWheel = (event: WheelEvent) => {
+      zoomCamera(event.deltaY);
+      event.preventDefault();
+    };
+    const onMouseMove = (event: MouseEvent) => {
+      if (document.pointerLockElement !== canvas) return;
+      rotateCamera(event.movementX, event.movementY);
+    };
+    const onPointerLockChange = () => {
+      const locked = document.pointerLockElement === canvas;
+      const wasLocked = wasLockedRef.current;
+      wasLockedRef.current = locked;
+      setGameInputLocked(locked);
+      if (!locked && wasLocked && !altHeldRef.current && !useConfiguratorStore.getState().escMenuOpen && !useConfiguratorStore.getState().weaponEditing.active) {
+        openEscMenu();
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code === 'Escape') {
+        openEscMenu();
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+        return;
+      }
+      if (event.code === 'AltLeft') {
+        altHeldRef.current = true;
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+        return;
+      }
+      if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+        if (document.pointerLockElement === canvas && !event.repeat) {
+          triggerForwardHop(useConfiguratorStore.getState().camera.yaw);
+          event.preventDefault();
+        }
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code !== 'AltLeft') return;
+      altHeldRef.current = false;
+      if (!useConfiguratorStore.getState().escMenuOpen && !useConfiguratorStore.getState().weaponEditing.active) requestLock();
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('wheel', onWheel);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [gl, openEscMenu, rotateCamera, setGameInputLocked, triggerAttack, triggerForwardHop, weaponEditingActive, zoomCamera]);
+
+  useEffect(() => {
+    if (escMenuOpen && document.pointerLockElement === gl.domElement) document.exitPointerLock();
+  }, [escMenuOpen, gl]);
+
+  return null;
+}
+
+function EscMenuOverlay() {
+  const escMenuOpen = useConfiguratorStore((state) => state.escMenuOpen);
+  const closeEscMenu = useConfiguratorStore((state) => state.closeEscMenu);
+  if (!escMenuOpen) return null;
+  const continueGame = () => {
+    closeEscMenu();
+    const canvas = document.querySelector('canvas');
+    if (canvas instanceof HTMLCanvasElement) void canvas.requestPointerLock();
+  };
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/55">
+      <div className="w-56 rounded border border-slate-600 bg-slate-950/95 p-3 shadow-2xl">
+        <div className="mb-3 text-center text-sm font-semibold text-slate-100">Paused</div>
+        <button
+          type="button"
+          className="h-9 w-full rounded border border-cyan-400/50 bg-cyan-400/12 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-400/22"
+          onClick={continueGame}
+        >
+          Continue
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SceneHud() {
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
-  const motion = useConfiguratorStore((state) => state.motion);
-  const dummy = useConfiguratorStore((state) => state.dummy);
-  const activeMeleeAttack = useConfiguratorStore((state) => state.activeMeleeAttack);
-  const projectiles = useConfiguratorStore((state) => state.projectiles);
-  const meleeArcs = useConfiguratorStore((state) => state.meleeArcs);
+  const selected = useConfiguratorStore((state) => {
+    void state.worldRevision;
+    return selectSelectedCharacter(state);
+  });
+  const dummy = useConfiguratorStore((state) => {
+    void state.worldRevision;
+    return selectTrainingDummy(state);
+  });
+  const projectiles = useConfiguratorStore((state) => selectProjectiles(state).length);
+  const meleeArcs = useConfiguratorStore((state) => selectMeleeArcs(state).length);
   const showCombatDebug = useConfiguratorStore((state) => state.showCombatDebug);
   const workspacePreset = useConfiguratorStore((state) => state.workspacePreset);
   const aiScreenshotStatus = useConfiguratorStore((state) => state.aiScreenshotStatus);
   const aiScreenshotLabel = useConfiguratorStore((state) => state.aiScreenshotLabel);
   const aiScreenshotNote = useConfiguratorStore((state) => state.aiScreenshotNote);
-  const distance = Math.hypot(dummy.position[0] - motion.position[0], dummy.position[2] - motion.position[2]);
+  const selectedClassId = selected?.character?.classId ?? 'archer';
+  const selectedWeaponId = selected?.equipment?.mainHandWeaponId ?? slimeClasses[selectedClassId].defaultWeaponId;
+  const motion = selected?.motion ?? fallbackMotion;
+  const activeMeleeAttack = selected?.combat?.activeMeleeAttack ?? null;
+  const dummyPosition = dummy?.transform?.position ?? [0, 0, -2.85];
+  const dummyHealth = dummy?.health;
+  const distance = Math.hypot(dummyPosition[0] - motion.position[0], dummyPosition[2] - motion.position[2]);
   const horizontalSpeed = Math.hypot(motion.velocity[0], motion.velocity[2]);
+  const debugMode = useConfiguratorStore((state) => state.debugMode);
   const aiScreenshotMode = workspacePreset === 'ai_screenshot';
+  const showDebug = debugMode || aiScreenshotMode;
+  if (!showDebug) return null;
 
   return (
     <>
@@ -74,12 +264,12 @@ function SceneHud() {
           <span>{aiScreenshotMode ? 'AI Screenshot Mode' : 'AI Test HUD'}</span>
           <span className={showCombatDebug ? 'text-emerald-300' : 'text-slate-500'}>{showCombatDebug ? 'debug=on' : 'debug=off'}</span>
         </div>
-        <p>class={selectedClassId}</p>
+        <p>class={selectedClassId} weapon={selectedWeaponId}</p>
         <p>action={motion.action} grounded={String(motion.grounded)}</p>
         <p>pos={formatVec(motion.position)}</p>
         <p>vel={formatVec(motion.velocity)} speed={horizontalSpeed.toFixed(2)}</p>
-        <p>dummy.hp={dummy.health}/{dummy.maxHealth} dist={distance.toFixed(2)} lastHit={dummy.lastDamage}</p>
-        <p>projectiles={projectiles.length} arcs={meleeArcs.length}</p>
+        <p>dummy.hp={dummyHealth?.current ?? 0}/{dummyHealth?.max ?? 0} dist={distance.toFixed(2)} lastHit={dummyHealth?.lastDamage ?? 0}</p>
+        <p>projectiles={projectiles} arcs={meleeArcs}</p>
         <p>melee={activeMeleeAttack ? `step=${activeMeleeAttack.comboIndex + 1} hitbox=${String(activeMeleeAttack.hitbox.active)} queued=${String(activeMeleeAttack.queued)}` : 'idle'}</p>
         {aiScreenshotMode && (
           <>
@@ -96,6 +286,17 @@ function SceneHud() {
         </div>
       )}
     </>
+  );
+}
+
+function CharacterLayer() {
+  const revision = useConfiguratorStore((state) => state.worldRevision);
+  const characters = useConfiguratorStore((state) => selectRenderableCharacters(state));
+  void revision;
+  return (
+    <ECS.Entities in={characters}>
+      {(entity) => <SlimeCharacter key={entity.identity.id} entity={entity} />}
+    </ECS.Entities>
   );
 }
 
@@ -126,6 +327,7 @@ function SimulationDriver() {
       forward: (keys.has('KeyW') ? 1 : 0) + (keys.has('KeyS') ? -1 : 0),
       strafe: (keys.has('KeyD') ? 1 : 0) + (keys.has('KeyA') ? -1 : 0),
       jump: keys.has('Space'),
+      cameraYaw: useConfiguratorStore.getState().camera.yaw,
     };
     updateSimulation(dt, inputRef.current);
   });
@@ -133,21 +335,25 @@ function SimulationDriver() {
   return null;
 }
 
-function SlimeCharacter() {
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
-  const motion = useConfiguratorStore((state) => state.motion);
-  const meleeArcs = useConfiguratorStore((state) => state.meleeArcs);
-  const activeMeleeAttack = useConfiguratorStore((state) => state.activeMeleeAttack);
-  const dummyHitFlash = useConfiguratorStore((state) => state.dummy.hitFlash);
-  const showCombatDebug = useConfiguratorStore((state) => state.showCombatDebug);
+function SlimeCharacter({ entity }: { entity: GameEntity }) {
+  const meleeArcEntities = useConfiguratorStore((state) => selectMeleeArcs(state));
+  const dummyHitFlash = useConfiguratorStore((state) => selectTrainingDummy(state)?.health?.hitFlash ?? 0);
+  const debugMode = useConfiguratorStore((state) => state.debugMode);
+  const workspacePreset = useConfiguratorStore((state) => state.workspacePreset);
   const weaponTuning = useConfiguratorStore((state) => state.weaponTuning);
   const weaponEditing = useConfiguratorStore((state) => state.weaponEditing);
   const setWeaponPoseTransform = useConfiguratorStore((state) => state.setWeaponPoseTransform);
+  const selectedClassId = entity.character?.classId ?? 'archer';
   const definition = slimeClasses[selectedClassId];
+  const motion = entity.motion ?? fallbackMotion;
+  const activeMeleeAttack = entity.combat?.activeMeleeAttack ?? null;
+  const weaponId = entity.equipment?.mainHandWeaponId ?? definition.defaultWeaponId;
+  const meleeArcs = meleeArcEntities.filter((arcEntity) => arcEntity.meleeArc.ownerId === entity.identity?.id);
   const bodyCenterY = 0.58;
   const highlight = motion.action === 'hurt' ? '#fca5a5' : '#102c35';
-  const field = getComboField(selectedClassId);
+  const field = getWeaponComboField(weaponId);
   const rootRef = useRef<THREE.Group>(null);
+  const visualRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Mesh>(null);
   const faceRef = useRef<THREE.Group>(null);
   const weaponCoreRef = useRef<THREE.Group>(null);
@@ -157,11 +363,12 @@ function SlimeCharacter() {
 
   useFrame((_, dt) => {
     const root = rootRef.current;
+    const visual = visualRef.current;
     const body = bodyRef.current;
     const face = faceRef.current;
     const weaponCore = weaponCoreRef.current;
     const weapon = weaponRef.current;
-    if (!root || !body || !face || !weaponCore || !weapon) return;
+    if (!root || !visual || !body || !face || !weaponCore || !weapon) return;
 
     const speed = Math.hypot(motion.velocity[0], motion.velocity[2]);
     const movingAmount = THREE.MathUtils.clamp(speed / Math.max(1, definition.stats.speed), 0, 1);
@@ -177,10 +384,14 @@ function SlimeCharacter() {
     const hurtProgress = motion.action === 'hurt' ? 1 - THREE.MathUtils.clamp(motion.actionTimer / 0.42, 0, 1) : 0;
     const hurtPulse = Math.sin(hurtProgress * Math.PI);
 
-    root.position.lerp(new THREE.Vector3(motion.position[0] + attackSwayX, motion.position[1] + hop + landingPulse, motion.position[2] + attackSwayZ), 1 - Math.exp(-14 * dt));
-    root.rotation.x = damp(root.rotation.x, THREE.MathUtils.clamp(motion.velocity[2] * 0.035, -0.22, 0.22) + attackPulse * 0.08 - hurtPulse * 0.18, 9, dt);
-    root.rotation.y = damp(root.rotation.y, (activeMeleeAttack ? activeMeleeAttack.bodyTilt * attackPulse : 0) + hurtPulse * 0.12, 10, dt);
-    root.rotation.z = damp(root.rotation.z, THREE.MathUtils.clamp(-motion.velocity[0] * 0.035, -0.22, 0.22) + hurtPulse * 0.16, 9, dt);
+    root.position.lerp(new THREE.Vector3(motion.position[0], motion.position[1], motion.position[2]), 1 - Math.exp(-14 * dt));
+    root.rotation.x = damp(root.rotation.x, 0, 10, dt);
+    root.rotation.y = dampAngle(root.rotation.y, entity.transform?.rotation[1] ?? 0, 12, dt);
+    root.rotation.z = damp(root.rotation.z, 0, 10, dt);
+    visual.position.lerp(new THREE.Vector3(attackSwayX, hop + landingPulse, attackSwayZ), 1 - Math.exp(-14 * dt));
+    visual.rotation.x = damp(visual.rotation.x, THREE.MathUtils.clamp(motion.velocity[2] * 0.035, -0.22, 0.22) + attackPulse * 0.08 - hurtPulse * 0.18, 9, dt);
+    visual.rotation.y = damp(visual.rotation.y, (activeMeleeAttack ? activeMeleeAttack.bodyTilt * attackPulse : 0) + hurtPulse * 0.12, 10, dt);
+    visual.rotation.z = damp(visual.rotation.z, THREE.MathUtils.clamp(-motion.velocity[0] * 0.035, -0.22, 0.22) + hurtPulse * 0.16, 9, dt);
 
     const targetSquash = motion.squash - movingAmount * 0.045 * Math.max(0, Math.sin(bobPhaseRef.current)) - attackPulse * 0.05 - hurtPulse * 0.08;
     const targetStretch = motion.stretch + movingAmount * 0.055 * Math.max(0, Math.sin(bobPhaseRef.current + Math.PI * 0.5)) + attackPulse * 0.03 + hurtPulse * 0.06;
@@ -204,9 +415,9 @@ function SlimeCharacter() {
     weaponCore.rotation.z = damp(weaponCore.rotation.z, -motion.velocity[0] * 0.04 + Math.cos(bobPhaseRef.current * 0.6) * 0.1 + impactPulse * 0.14, 8, dt);
     const coreScale = 1 + attackPulse * 0.08 + impactPulse * 0.12 + airborneAmount * 0.05 + hurtPulse * 0.1;
     weaponCore.scale.lerp(new THREE.Vector3(coreScale, coreScale, coreScale), 1 - Math.exp(-8 * dt));
-    const editingThisWeapon = weaponEditing.active && weaponEditing.weaponKind === definition.weapon;
+    const editingThisWeapon = weaponEditing.active && weaponEditing.weaponKind === weaponId;
     const weaponPose = getWeaponPose(
-      definition.weapon,
+      weaponId,
       bodyScale,
       bodyCenterY,
       weaponTuning,
@@ -233,7 +444,7 @@ function SlimeCharacter() {
 
   const syncEditedWeaponPose = () => {
     const weapon = weaponRef.current;
-    if (!weapon || !weaponEditing.active || weaponEditing.weaponKind !== definition.weapon) return;
+    if (!weapon || !weaponEditing.active || weaponEditing.weaponKind !== weaponId) return;
     const bodyScale = visualScaleRef.current;
     setWeaponPoseTransform(
       weaponEditing.weaponKind,
@@ -254,36 +465,38 @@ function SlimeCharacter() {
   return (
     <>
       <group ref={rootRef}>
-        <mesh ref={bodyRef} position={[0, bodyCenterY, 0]} scale={[1.12, 0.82, 1.12]}>
-          <sphereGeometry args={[1, 48, 26]} />
-          <meshStandardMaterial color={definition.color} roughness={0.28} metalness={0.02} transparent opacity={0.68} emissive={highlight} emissiveIntensity={0.18} />
-        </mesh>
-        <group ref={faceRef} position={[0, 0.82, -0.72]}>
-          <mesh position={[-0.32, 0, 0]} scale={[0.11, 0.16, 0.05]}>
-            <sphereGeometry args={[1, 18, 10]} />
-            <meshStandardMaterial color="#e6fbff" emissive="#67e8f9" emissiveIntensity={0.35} />
+        <group ref={visualRef}>
+          <mesh ref={bodyRef} position={[0, bodyCenterY, 0]} scale={[1.12, 0.82, 1.12]}>
+            <sphereGeometry args={[1, 48, 26]} />
+            <meshStandardMaterial color={definition.color} roughness={0.28} metalness={0.02} transparent opacity={0.68} emissive={highlight} emissiveIntensity={0.18} />
           </mesh>
-          <mesh position={[0.32, 0, 0]} scale={[0.11, 0.16, 0.05]}>
-            <sphereGeometry args={[1, 18, 10]} />
-            <meshStandardMaterial color="#e6fbff" emissive="#67e8f9" emissiveIntensity={0.35} />
-          </mesh>
+          <group ref={faceRef} position={[0, 0.82, -0.72]}>
+            <mesh position={[-0.32, 0, 0]} scale={[0.11, 0.16, 0.05]}>
+              <sphereGeometry args={[1, 18, 10]} />
+              <meshStandardMaterial color="#e6fbff" emissive="#67e8f9" emissiveIntensity={0.35} />
+            </mesh>
+            <mesh position={[0.32, 0, 0]} scale={[0.11, 0.16, 0.05]}>
+              <sphereGeometry args={[1, 18, 10]} />
+              <meshStandardMaterial color="#e6fbff" emissive="#67e8f9" emissiveIntensity={0.35} />
+            </mesh>
+          </group>
+          <group ref={weaponCoreRef}>
+            <WeaponBubble accent={definition.accentColor} impact={dummyHitFlash} attacking={Boolean(activeMeleeAttack)} />
+            <Weapon refObject={weaponRef} kind={weaponId} accent={definition.accentColor} />
+          </group>
+          {weaponEditing.active && weaponEditing.weaponKind === weaponId && (
+            <TransformControls object={weaponRef as unknown as React.RefObject<THREE.Object3D>} mode={weaponEditing.mode} space="local" size={0.82} onObjectChange={syncEditedWeaponPose} />
+          )}
+          {(debugMode || workspacePreset === 'ai_screenshot') && weaponId === 'sword' && field && (
+            <AttackFieldPreview
+              field={field}
+              activeAttack={activeMeleeAttack}
+            />
+          )}
         </group>
-        <group ref={weaponCoreRef}>
-          <WeaponBubble accent={definition.accentColor} impact={dummyHitFlash} attacking={Boolean(activeMeleeAttack)} />
-          <Weapon refObject={weaponRef} kind={definition.weapon} accent={definition.accentColor} />
-        </group>
-        {weaponEditing.active && weaponEditing.weaponKind === definition.weapon && (
-          <TransformControls object={weaponRef as unknown as React.RefObject<THREE.Object3D>} mode={weaponEditing.mode} space="local" size={0.82} onObjectChange={syncEditedWeaponPose} />
-        )}
-        {showCombatDebug && definition.weapon === 'sword' && field && (
-          <AttackFieldPreview
-            field={field}
-            activeAttack={activeMeleeAttack}
-          />
-        )}
       </group>
-      {meleeArcs.map((arc) => (
-        <SwordStarSlash key={arc.id} arc={arc} color={definition.accentColor} origin={motion.position} />
+      {meleeArcs.map((arcEntity) => (
+        <SwordStarSlash key={arcEntity.identity.id} arc={arcEntity.meleeArc} color={definition.accentColor} origin={arcEntity.transform.position} />
       ))}
     </>
   );
@@ -293,21 +506,22 @@ function AttackFieldPreview({
   field,
   activeAttack,
 }: {
-  field: ReturnType<typeof getComboField>;
+  field: ReturnType<typeof getWeaponComboField>;
   activeAttack: ActiveMeleeAttackState | null;
 }) {
   if (!field) return null;
+  const activeOffset = activeAttack ? rotateYawVector(activeAttack.hitbox.offset, -activeAttack.hitbox.facingYaw) : null;
   return (
     <group>
       <group position={[field.offsetX, 0.02, field.offsetZ]}>
         <SectorMesh radius={field.range + field.radius * 0.42} angle={field.angle} color="#7dd3fc" opacity={0.08} />
       </group>
-      {activeAttack && activeAttack.hitbox.active && (
+      {activeAttack && activeOffset && activeAttack.hitbox.active && (
         <>
-          <group position={[activeAttack.hitbox.offset[0], 0.02, activeAttack.hitbox.offset[2]]}>
+          <group position={[activeOffset[0], 0.02, activeOffset[2]]}>
             <SectorMesh radius={activeAttack.hitbox.range + activeAttack.hitbox.radius * 0.45} angle={activeAttack.hitbox.angle} color="#fda4af" opacity={0.26} />
           </group>
-          <mesh position={[activeAttack.hitbox.offset[0], activeAttack.hitbox.offset[1], activeAttack.hitbox.offset[2]]}>
+          <mesh position={[activeOffset[0], activeOffset[1], activeOffset[2]]}>
             <sphereGeometry args={[activeAttack.hitbox.radius, 18, 12]} />
             <meshBasicMaterial color="#ffffff" transparent opacity={0.18} depthWrite={false} />
           </mesh>
@@ -315,6 +529,16 @@ function AttackFieldPreview({
       )}
     </group>
   );
+}
+
+function rotateYawVector(vector: [number, number, number], yaw: number): [number, number, number] {
+  const sinYaw = Math.sin(yaw);
+  const cosYaw = Math.cos(yaw);
+  return [
+    vector[0] * cosYaw + vector[2] * sinYaw,
+    vector[1],
+    -vector[0] * sinYaw + vector[2] * cosYaw,
+  ];
 }
 
 function SectorMesh({ radius, angle, color, opacity }: { radius: number; angle: number; color: string; opacity: number }) {
@@ -339,6 +563,7 @@ function SectorMesh({ radius, angle, color, opacity }: { radius: number; angle: 
 }
 
 function TestArena() {
+  const debugMode = useConfiguratorStore((state) => state.debugMode);
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]} receiveShadow>
@@ -357,25 +582,37 @@ function TestArena() {
         <ringGeometry args={[0.42, 0.48, 40]} />
         <meshBasicMaterial color="#22d3ee" transparent opacity={0.72} side={THREE.DoubleSide} />
       </mesh>
-      <Html position={[0, 0.02, 0.64]} center>
-        <div className="pointer-events-none rounded border border-cyan-400/50 bg-slate-950/85 px-2 py-1 font-mono text-[10px] text-cyan-100">PLAYER START</div>
-      </Html>
-      <Html position={[0, 0.02, -5.1]} center>
-        <div className="pointer-events-none rounded border border-slate-700/70 bg-slate-950/85 px-2 py-1 font-mono text-[10px] text-slate-300">FORWARD -Z</div>
-      </Html>
+      {debugMode && (
+        <>
+          <Html position={[0, 0.02, 0.64]} center>
+            <div className="pointer-events-none rounded border border-cyan-400/50 bg-slate-950/85 px-2 py-1 font-mono text-[10px] text-cyan-100">PLAYER START</div>
+          </Html>
+          <Html position={[0, 0.02, -5.1]} center>
+            <div className="pointer-events-none rounded border border-slate-700/70 bg-slate-950/85 px-2 py-1 font-mono text-[10px] text-slate-300">FORWARD -Z</div>
+          </Html>
+        </>
+      )}
     </group>
   );
 }
 
 function ArenaGuides() {
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
-  const motion = useConfiguratorStore((state) => state.motion);
-  const dummy = useConfiguratorStore((state) => state.dummy);
-  const activeMeleeAttack = useConfiguratorStore((state) => state.activeMeleeAttack);
-  const showCombatDebug = useConfiguratorStore((state) => state.showCombatDebug);
-  const field = getComboField(selectedClassId);
-  const dx = dummy.position[0] - motion.position[0];
-  const dz = dummy.position[2] - motion.position[2];
+  const selected = useConfiguratorStore((state) => {
+    void state.worldRevision;
+    return selectSelectedCharacter(state);
+  });
+  const dummy = useConfiguratorStore((state) => {
+    void state.worldRevision;
+    return selectTrainingDummy(state);
+  });
+  const debugMode = useConfiguratorStore((state) => state.debugMode);
+  const motion = selected?.motion ?? fallbackMotion;
+  const weaponId = selected?.equipment?.mainHandWeaponId ?? slimeClasses[selected?.character?.classId ?? 'archer'].defaultWeaponId;
+  const activeMeleeAttack = selected?.combat?.activeMeleeAttack ?? null;
+  const dummyPosition = dummy?.transform?.position ?? [0, 0, -2.85];
+  const field = getWeaponComboField(weaponId);
+  const dx = dummyPosition[0] - motion.position[0];
+  const dz = dummyPosition[2] - motion.position[2];
   const length = Math.max(0.001, Math.hypot(dx, dz));
   const midpoint: [number, number, number] = [motion.position[0] + dx * 0.5, 0.05, motion.position[2] + dz * 0.5];
   const yaw = Math.atan2(dx, dz);
@@ -395,14 +632,14 @@ function ArenaGuides() {
           DIST {length.toFixed(2)}
         </div>
       </Html>
-      {showCombatDebug && field && (
+      {debugMode && field && (
         <Html position={[field.offsetX, 0.1, field.offsetZ - 0.42]} center>
           <div className="pointer-events-none rounded border border-sky-400/50 bg-slate-950/90 px-2 py-1 font-mono text-[10px] text-sky-100">
             COMBO FIELD
           </div>
         </Html>
       )}
-      {showCombatDebug && activeMeleeAttack?.hitbox.active && (
+      {debugMode && activeMeleeAttack?.hitbox.active && (
         <Html position={[activeMeleeAttack.hitbox.offset[0], activeMeleeAttack.hitbox.offset[1] + 0.28, activeMeleeAttack.hitbox.offset[2]]} center>
           <div className="pointer-events-none rounded border border-rose-400/50 bg-slate-950/90 px-2 py-1 font-mono text-[10px] text-rose-100">
             ACTIVE HITBOX
@@ -414,16 +651,21 @@ function ArenaGuides() {
 }
 
 function TrainingDummy() {
-  const dummy = useConfiguratorStore((state) => state.dummy);
+  const dummy = useConfiguratorStore((state) => {
+    void state.worldRevision;
+    return selectTrainingDummy(state);
+  });
   const resetDummy = useConfiguratorStore((state) => state.resetDummy);
-  const healthRatio = dummy.maxHealth > 0 ? dummy.health / dummy.maxHealth : 0;
-  const hitTint = new THREE.Color().lerpColors(new THREE.Color('#d1d5db'), new THREE.Color('#f43f5e'), dummy.hitFlash);
+  const health = dummy?.health;
+  const position = dummy?.transform?.position ?? [0, 0, -2.85];
+  const healthRatio = health && health.max > 0 ? health.current / health.max : 0;
+  const hitTint = new THREE.Color().lerpColors(new THREE.Color('#d1d5db'), new THREE.Color('#f43f5e'), health?.hitFlash ?? 0);
 
   return (
-    <group position={dummy.position}>
+    <group position={position}>
       <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.52, 0.6, 40]} />
-        <meshBasicMaterial color={dummy.health > 0 ? '#f59e0b' : '#ef4444'} transparent opacity={0.66} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={(health?.current ?? 0) > 0 ? '#f59e0b' : '#ef4444'} transparent opacity={0.66} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, 0.9, 0]}>
         <cylinderGeometry args={[0.22, 0.26, 1.25, 18]} />
@@ -435,7 +677,7 @@ function TrainingDummy() {
       </mesh>
       <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.36, 0.42, 28]} />
-        <meshBasicMaterial color={dummy.health > 0 ? '#f97316' : '#ef4444'} transparent opacity={0.7} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={(health?.current ?? 0) > 0 ? '#f97316' : '#ef4444'} transparent opacity={0.7} side={THREE.DoubleSide} />
       </mesh>
       <Html position={[0, 2.2, 0]} center transform sprite>
         <button
@@ -447,8 +689,8 @@ function TrainingDummy() {
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800">
             <div className="h-full rounded-full bg-emerald-400 transition-all" style={{ width: `${Math.max(0, Math.min(100, healthRatio * 100))}%` }} />
           </div>
-          <div className="mt-1 text-[10px] text-cyan-100">hp={dummy.health}/{dummy.maxHealth}</div>
-          <div className="mt-0.5 text-[9px] text-slate-400">{dummy.lastDamage > 0 ? `lastHit=${dummy.lastDamage}` : 'click=reset'}</div>
+          <div className="mt-1 text-[10px] text-cyan-100">hp={health?.current ?? 0}/{health?.max ?? 0}</div>
+          <div className="mt-0.5 text-[9px] text-slate-400">{(health?.lastDamage ?? 0) > 0 ? `lastHit=${health?.lastDamage}` : 'click=reset'}</div>
         </button>
       </Html>
     </group>
@@ -706,10 +948,11 @@ function getSlashPoint(arc: MeleeArcState, progress: number, origin: [number, nu
   const angle = THREE.MathUtils.lerp(sweepStart, sweepEnd, progress);
   const lift = Math.sin(progress * Math.PI) * arc.verticalLift;
   const sweepRadius = Math.max(0.42, arc.hitRange - arc.radius * 0.1);
+  const localPoint = rotateYawVector([Math.sin(angle) * sweepRadius, lift, -Math.cos(angle) * sweepRadius], arc.facingYaw);
   return [
-    centerX + Math.sin(angle) * sweepRadius,
-    centerY + lift,
-    centerZ - Math.cos(angle) * sweepRadius,
+    centerX + localPoint[0],
+    centerY + localPoint[1],
+    centerZ + localPoint[2],
   ];
 }
 
@@ -820,6 +1063,14 @@ function damp(current: number, target: number, smoothing: number, dt: number) {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-smoothing * dt));
 }
 
+function dampAngle(current: number, target: number, smoothing: number, dt: number) {
+  return normalizeAngle(current + normalizeAngle(target - current) * (1 - Math.exp(-smoothing * dt)));
+}
+
+function normalizeAngle(angle: number) {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
+}
+
 function roundPoseValue(value: number) {
   return Number(value.toFixed(4));
 }
@@ -828,16 +1079,26 @@ function easeOutCubic(value: number) {
   return 1 - Math.pow(1 - value, 3);
 }
 
+const fallbackMotion: SlimeMotionState = {
+  position: [0, 0, 0],
+  velocity: [0, 0, 0],
+  grounded: true,
+  squash: 1,
+  stretch: 1,
+  action: 'idle',
+  actionTimer: 0,
+};
+
 function ProjectileLayer() {
-  const projectiles = useConfiguratorStore((state) => state.projectiles);
+  const projectiles = useConfiguratorStore((state) => selectProjectiles(state));
   return (
     <>
-      {projectiles.map((projectile) => (
-        <mesh key={projectile.id} position={projectile.position} rotation={[Math.PI / 2, 0, 0]}>
-          {projectile.kind === 'arrow' ? <coneGeometry args={[0.08, 0.6, 12]} /> : <sphereGeometry args={[0.18, 24, 16]} />}
+      {projectiles.map((entity) => (
+        <mesh key={entity.identity.id} position={entity.transform.position} rotation={[Math.PI / 2, 0, 0]}>
+          {entity.projectile.kind === 'arrow' ? <coneGeometry args={[0.08, 0.6, 12]} /> : <sphereGeometry args={[0.18, 24, 16]} />}
           <meshStandardMaterial
-            color={projectile.kind === 'arrow' ? '#f7c35c' : '#67e8f9'}
-            emissive={projectile.kind === 'arrow' ? '#5a3710' : '#155e75'}
+            color={entity.projectile.kind === 'arrow' ? '#f7c35c' : '#67e8f9'}
+            emissive={entity.projectile.kind === 'arrow' ? '#5a3710' : '#155e75'}
             emissiveIntensity={0.35}
           />
         </mesh>

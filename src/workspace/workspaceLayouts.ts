@@ -3,14 +3,10 @@ import type { WorkspacePanelId, WorkspacePreset } from './workspaceTypes';
 
 const panelTitle: Record<WorkspacePanelId, string> = {
   character_preview: 'Character Preview',
-  class_selector: 'Class Selector',
-  weapon_preview: 'Weapon',
-  stats_table: 'Stats',
-  movement_test: 'Movement Test',
-  combat_test: 'Combat Test',
+  character_details: 'Character',
+  playtest_controls: 'Playtest',
+  diagnostics: 'Diagnostics',
   weapon_tuning: 'Weapon Tuning',
-  event_log: 'Event Log',
-  debug: 'Debug',
 };
 
 export const allWorkspacePanelIds = Object.keys(panelTitle) as WorkspacePanelId[];
@@ -76,26 +72,7 @@ export function getWorkspaceLayout(preset: WorkspacePreset): LayoutConfig {
 }
 
 function defaultRoot() {
-  return {
-    type: 'row',
-    content: [
-      {
-        type: 'column',
-        size: '22%',
-        content: [createPanelConfig('class_selector'), createPanelConfig('weapon_preview')],
-      },
-      {
-        type: 'column',
-        size: '54%',
-        content: [createPanelConfig('character_preview', 72), createPanelConfig('event_log', 28)],
-      },
-      {
-        type: 'column',
-        size: '24%',
-        content: [createPanelConfig('stats_table'), createPanelConfig('movement_test'), createPanelConfig('combat_test'), createPanelConfig('weapon_tuning')],
-      },
-    ],
-  };
+  return createPanelConfig('character_preview');
 }
 
 function playtestRoot() {
@@ -106,7 +83,7 @@ function playtestRoot() {
       {
         type: 'column',
         size: '32%',
-        content: [createPanelConfig('class_selector'), createPanelConfig('movement_test'), createPanelConfig('combat_test'), createPanelConfig('weapon_tuning'), createPanelConfig('stats_table')],
+        content: [createPanelConfig('character_details'), createPanelConfig('playtest_controls'), createPanelConfig('weapon_tuning')],
       },
     ],
   };
@@ -119,12 +96,12 @@ function debugRoot() {
       {
         type: 'column',
         size: '62%',
-        content: [createPanelConfig('character_preview', 68), createPanelConfig('event_log', 32)],
+        content: [createPanelConfig('character_preview', 72), createPanelConfig('diagnostics', 28)],
       },
       {
         type: 'column',
         size: '38%',
-        content: [createPanelConfig('debug'), createPanelConfig('weapon_tuning'), createPanelConfig('stats_table'), createPanelConfig('weapon_preview')],
+        content: [createPanelConfig('character_details'), createPanelConfig('playtest_controls'), createPanelConfig('weapon_tuning')],
       },
     ],
   };
@@ -139,9 +116,8 @@ function aiScreenshotRoot() {
         type: 'column',
         size: '24%',
         content: [
-          createPanelConfig('combat_test', 22),
-          createPanelConfig('event_log', 30),
-          createPanelConfig('debug', 48),
+          createPanelConfig('playtest_controls', 34),
+          createPanelConfig('diagnostics', 66),
         ],
       },
     ],

@@ -1,110 +1,72 @@
 import { slimeClasses } from './classes';
-import type { ActiveMeleeAttackState, MeleeArcState, ProjectileState, SlimeClassId, TrainingDummyState } from './types';
+import { weaponDefinitions } from './weapons';
+import type {
+  ActiveMeleeAttackState,
+  MeleeArcState,
+  MeleeComboStepDefinition,
+  ProjectileState,
+  SlimeClassId,
+  SlimeStats,
+  TeamId,
+  TrainingDummyState,
+  WeaponId,
+} from './types';
 
-type MeleeComboStepDefinition = {
-  label: string;
-  duration: number;
-  hitStart: number;
-  hitEnd: number;
-  chainStart: number;
-  range: number;
-  angle: number;
-  radius: number;
-  offset: [number, number, number];
-  direction: number;
-  bodyTilt: number;
-  impactScale: number;
-  damageScale: number;
-  visualRadius: number;
-  visualLift: number;
-  visualForwardOffset: number;
-};
-
-const warriorCombo: readonly MeleeComboStepDefinition[] = [
-  {
-    label: 'Combo 1',
-    duration: 0.54,
-    hitStart: 0.16,
-    hitEnd: 0.29,
-    chainStart: 0.22,
-    range: 2.05,
-    angle: Math.PI * 0.52,
-    radius: 0.62,
-    offset: [-0.18, 0.78, -0.58],
-    direction: -1,
-    bodyTilt: 0.24,
-    impactScale: 0.98,
-    damageScale: 0.92,
-    visualRadius: 0.92,
-    visualLift: 0.2,
-    visualForwardOffset: -1.05,
-  },
-  {
-    label: 'Combo 2',
-    duration: 0.6,
-    hitStart: 0.18,
-    hitEnd: 0.34,
-    chainStart: 0.26,
-    range: 2.35,
-    angle: Math.PI * 0.66,
-    radius: 0.68,
-    offset: [0.06, 0.82, -0.8],
-    direction: 1,
-    bodyTilt: -0.28,
-    impactScale: 1.04,
-    damageScale: 1.04,
-    visualRadius: 1.02,
-    visualLift: 0.26,
-    visualForwardOffset: -1.14,
-  },
-  {
-    label: 'Finisher',
-    duration: 0.76,
-    hitStart: 0.26,
-    hitEnd: 0.48,
-    chainStart: 0.44,
-    range: 2.62,
-    angle: Math.PI * 0.72,
-    radius: 0.78,
-    offset: [0, 0.9, -0.98],
-    direction: -1,
-    bodyTilt: 0.18,
-    impactScale: 1.12,
-    damageScale: 1.36,
-    visualRadius: 1.16,
-    visualLift: 0.34,
-    visualForwardOffset: -1.26,
-  },
-] as const;
-
-export function createClassAttack(classId: SlimeClassId, origin: [number, number, number], comboIndex = 0) {
-  const definition = slimeClasses[classId];
-  if (definition.projectileKind) {
-    const speed = definition.projectileKind === 'arrow' ? 13 : 8;
+export function createWeaponAttack({
+  weaponId,
+  ownerId,
+  teamId,
+  origin,
+  facingYaw = 0,
+  stats,
+  comboIndex = 0,
+}: {
+  weaponId: WeaponId;
+  ownerId: string;
+  teamId: TeamId;
+  origin: [number, number, number];
+  facingYaw?: number;
+  stats: SlimeStats;
+  comboIndex?: number;
+}) {
+  const weapon = weaponDefinitions[weaponId];
+  if (weapon.attack.type === 'projectile') {
+    const damageStat = weapon.attack.damageType === 'magic' ? stats.magicDamage : stats.physicalDamage;
     const projectile: ProjectileState = {
-      id: `${definition.projectileKind}-${Date.now()}`,
-      kind: definition.projectileKind,
-      position: [origin[0], origin[1] + 0.85, origin[2] - 0.65],
-      velocity: [0, 0, -speed],
-      life: 1.6,
+      kind: weapon.attack.projectileKind,
+      velocity: rotateYaw([0, 0, -weapon.attack.speed], facingYaw),
+      life: weapon.attack.life,
+      ownerId,
+      teamId,
+      damage: Math.round(damageStat * weapon.attack.damageScale),
+      damageType: weapon.attack.damageType,
     };
-    return { projectile, log: `[combat.cast] class=${classId} attack="${definition.attackName}" projectile=${definition.projectileKind}` };
+    return {
+      projectile,
+      projectilePosition: addVec3(origin, rotateYaw([0, 0.85, -0.65], facingYaw)),
+      log: `[combat.cast] weapon=${weaponId} attack="${weapon.attackName}" projectile=${weapon.attack.projectileKind}`,
+    };
   }
 
-  const step = getMeleeComboStep(classId, comboIndex);
-  const meleeArc = createMeleeArc(step, comboIndex);
-  const meleeAttack = createActiveMeleeAttack(step, comboIndex);
-  return { meleeArc, meleeAttack, log: `[combat.start] class=${classId} step=${comboIndex + 1} label="${step.label}"` };
+  const step = getWeaponComboStep(weaponId, comboIndex);
+  const meleeArc = createMeleeArc(ownerId, step, comboIndex, facingYaw);
+  const meleeAttack = createActiveMeleeAttack(step, comboIndex, facingYaw);
+  return {
+    meleeArc,
+    meleeAttack,
+    log: `[combat.start] weapon=${weaponId} step=${comboIndex + 1} label="${step.label}"`,
+  };
 }
 
-export function getComboStepCount(classId: SlimeClassId) {
-  return getComboDefinitions(classId).length;
+export function getWeaponComboStepCount(weaponId: WeaponId) {
+  const weapon = weaponDefinitions[weaponId];
+  return weapon.attack.type === 'melee' ? weapon.attack.combo.length : 0;
 }
 
-export function getComboField(classId: SlimeClassId) {
-  const steps = getComboDefinitions(classId);
-  if (steps.length === 0) return null;
-  const totals = steps.reduce(
+export function getWeaponComboField(weaponId: WeaponId) {
+  const weapon = weaponDefinitions[weaponId];
+  if (weapon.attack.type !== 'melee' || weapon.attack.combo.length === 0) return null;
+  const totals = weapon.attack.combo.reduce(
     (field, step) => ({
       range: Math.max(field.range, step.range),
       angle: Math.max(field.angle, step.angle),
@@ -126,14 +88,14 @@ export function getComboField(classId: SlimeClassId) {
     range: totals.range,
     angle: totals.angle,
     radius: totals.radius,
-    offsetX: totals.offsetX / steps.length,
-    offsetY: totals.offsetY / steps.length,
-    offsetZ: totals.offsetZ / steps.length,
+    offsetX: totals.offsetX / weapon.attack.combo.length,
+    offsetY: totals.offsetY / weapon.attack.combo.length,
+    offsetZ: totals.offsetZ / weapon.attack.combo.length,
   };
 }
 
-export function shouldQueueCombo(classId: SlimeClassId, comboIndex: number, elapsed: number) {
-  const step = getMeleeComboStep(classId, comboIndex);
+export function shouldQueueCombo(weaponId: WeaponId, comboIndex: number, elapsed: number) {
+  const step = getWeaponComboStep(weaponId, comboIndex);
   return elapsed >= step.chainStart;
 }
 
@@ -143,34 +105,52 @@ export function getDummyDistance(attacker: [number, number, number], dummy: Trai
   return Math.hypot(dx, dz);
 }
 
-export function isDummyInsideHitbox(attacker: [number, number, number], dummy: TrainingDummyState, hitbox: ActiveMeleeAttackState['hitbox']) {
+export function isTargetInsideHitbox(attacker: [number, number, number], target: [number, number, number], hitbox: ActiveMeleeAttackState['hitbox']) {
   if (!hitbox.active) return false;
   const centerX = attacker[0] + hitbox.offset[0];
   const centerZ = attacker[2] + hitbox.offset[2];
-  const dx = dummy.position[0] - centerX;
-  const dz = dummy.position[2] - centerZ;
+  const dx = target[0] - centerX;
+  const dz = target[2] - centerZ;
   const distance = Math.hypot(dx, dz);
   if (distance > hitbox.range + hitbox.radius) return false;
-  const angle = Math.atan2(dx, -dz);
+  const targetYaw = Math.atan2(-dx, -dz);
+  const angle = normalizeAngle(targetYaw - hitbox.facingYaw);
   return Math.abs(angle) <= hitbox.angle * 0.5;
 }
 
+export function isDummyInsideHitbox(attacker: [number, number, number], dummy: TrainingDummyState, hitbox: ActiveMeleeAttackState['hitbox']) {
+  return isTargetInsideHitbox(attacker, dummy.position, hitbox);
+}
+
+export function getWeaponMeleeDamage(stats: SlimeStats, weaponId: WeaponId, comboIndex: number) {
+  const weapon = weaponDefinitions[weaponId];
+  if (weapon.attack.type !== 'melee') return 0;
+  const step = getWeaponComboStep(weaponId, comboIndex);
+  const damageStat = weapon.attack.damageType === 'magic' ? stats.magicDamage : stats.physicalDamage;
+  return Math.round(damageStat * step.damageScale);
+}
+
+export function getComboStepCount(classId: SlimeClassId) {
+  return getWeaponComboStepCount(slimeClasses[classId].defaultWeaponId);
+}
+
+export function getComboField(classId: SlimeClassId) {
+  return getWeaponComboField(slimeClasses[classId].defaultWeaponId);
+}
+
 export function getMeleeDamage(classId: SlimeClassId, comboIndex: number) {
-  const definition = slimeClasses[classId];
-  const step = getMeleeComboStep(classId, comboIndex);
-  return Math.round(definition.stats.physicalDamage * step.damageScale);
+  return getWeaponMeleeDamage(slimeClasses[classId].stats, slimeClasses[classId].defaultWeaponId, comboIndex);
 }
 
-function getComboDefinitions(classId: SlimeClassId) {
-  return classId === 'warrior' ? warriorCombo : [];
+function getWeaponComboStep(weaponId: WeaponId, comboIndex: number) {
+  const weapon = weaponDefinitions[weaponId];
+  if (weapon.attack.type !== 'melee' || weapon.attack.combo.length === 0) {
+    throw new Error(`Weapon ${weaponId} does not define a melee combo`);
+  }
+  return weapon.attack.combo[comboIndex % weapon.attack.combo.length];
 }
 
-function getMeleeComboStep(classId: SlimeClassId, comboIndex: number) {
-  const steps = getComboDefinitions(classId);
-  return steps[comboIndex % steps.length];
-}
-
-function createActiveMeleeAttack(step: MeleeComboStepDefinition, comboIndex: number): ActiveMeleeAttackState {
+function createActiveMeleeAttack(step: MeleeComboStepDefinition, comboIndex: number, facingYaw: number): ActiveMeleeAttackState {
   return {
     comboIndex,
     label: step.label,
@@ -189,23 +169,43 @@ function createActiveMeleeAttack(step: MeleeComboStepDefinition, comboIndex: num
       range: step.range,
       angle: step.angle,
       radius: step.radius,
-      offset: step.offset,
+      offset: rotateYaw(step.offset, facingYaw),
+      facingYaw,
     },
   };
 }
 
-function createMeleeArc(step: MeleeComboStepDefinition, comboIndex: number): MeleeArcState {
+function createMeleeArc(ownerId: string, step: MeleeComboStepDefinition, comboIndex: number, facingYaw: number): MeleeArcState {
   return {
-    id: `sword-arc-${Date.now()}-${comboIndex}`,
+    ownerId,
     life: step.hitEnd,
     duration: step.hitEnd,
     comboIndex,
+    facingYaw,
     direction: step.direction,
     radius: step.visualRadius,
     verticalLift: step.visualLift,
     forwardOffset: step.visualForwardOffset,
-    hitOffset: step.offset,
+    hitOffset: rotateYaw(step.offset, facingYaw),
     hitAngle: step.angle,
     hitRange: step.range,
   };
+}
+
+function rotateYaw(vector: [number, number, number], yaw: number): [number, number, number] {
+  const sinYaw = Math.sin(yaw);
+  const cosYaw = Math.cos(yaw);
+  return [
+    vector[0] * cosYaw + vector[2] * sinYaw,
+    vector[1],
+    -vector[0] * sinYaw + vector[2] * cosYaw,
+  ];
+}
+
+function addVec3(a: [number, number, number], b: [number, number, number]): [number, number, number] {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+
+function normalizeAngle(angle: number) {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
 }

@@ -1,9 +1,9 @@
 import type { WeaponKind, WeaponPose, WeaponPoseKey, WeaponPoseSet, WeaponTuning } from './types';
+export { weaponKinds } from './weapons';
 
 const storageKey = 'rpg-slime-weapon-tuning-v3';
 const legacyWarriorStorageKey = 'rpg-slime-warrior-weapon-tuning';
 
-export const weaponKinds: WeaponKind[] = ['bow', 'staff', 'sword'];
 export const weaponPoseKeys: WeaponPoseKey[] = ['defaultPose', 'attackPose'];
 
 export const defaultWeaponTuning: WeaponTuning = {

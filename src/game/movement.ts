@@ -19,8 +19,9 @@ export function simulateSlimeMotion(motion: SlimeMotionState, input: MovementInp
   const hurtLocked = motion.action === 'hurt' && motion.actionTimer > 0;
   const movementLocked = hurtLocked;
 
-  const desiredX = strafe * speed;
-  const desiredZ = -forward * speed;
+  const moveVector = getCameraRelativeMoveVector(input);
+  const desiredX = moveVector[0] * speed;
+  const desiredZ = moveVector[1] * speed;
   const control = motion.grounded ? 12 : 4.5;
   const attackMoveMultiplier = hurtLocked ? 0.25 : attackLocked ? 0.78 : 1;
   let velocity: [number, number, number] = [
@@ -86,6 +87,30 @@ export function simulateSlimeMotion(motion: SlimeMotionState, input: MovementInp
     action,
     actionTimer,
   };
+}
+
+export function getCameraRelativeMoveVector(input: MovementInput): [number, number] {
+  const forward = clampInput(input.forward);
+  const strafe = clampInput(input.strafe);
+  const length = Math.hypot(forward, strafe);
+  if (length <= 0.0001) return [0, 0];
+
+  const yaw = input.cameraYaw ?? 0;
+  const normalizedForward = forward / Math.max(1, length);
+  const normalizedStrafe = strafe / Math.max(1, length);
+  const sinYaw = Math.sin(yaw);
+  const cosYaw = Math.cos(yaw);
+
+  return [
+    -sinYaw * normalizedForward + cosYaw * normalizedStrafe,
+    -cosYaw * normalizedForward - sinYaw * normalizedStrafe,
+  ];
+}
+
+export function getMoveFacingYaw(input: MovementInput) {
+  const [x, z] = getCameraRelativeMoveVector(input);
+  if (Math.hypot(x, z) <= 0.05) return undefined;
+  return Math.atan2(-x, -z);
 }
 
 function approach(current: number, target: number, responsiveness: number, dt: number) {

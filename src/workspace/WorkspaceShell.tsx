@@ -10,7 +10,7 @@ import { applyConfiguratorSnapshot, getConfiguratorSnapshot, useConfiguratorStor
 
 export type WorkspaceApi = {
   loadPreset: (preset: WorkspacePreset) => void;
-  saveLayout: () => void;
+  saveLayout: () => boolean;
   resetLayout: () => void;
   restoreClosedPanels: () => void;
   closePopouts: () => void;
@@ -150,10 +150,16 @@ export const WorkspaceShell = forwardRef<WorkspaceApi>(function WorkspaceShell(_
     },
     saveLayout: () => {
       const layout = layoutRef.current;
-      if (!layout) return;
-      const saved = layout.saveLayout();
-      saveStoredLayout(saved);
-      saveClosedPanels(findClosedPanels(saved));
+      if (!layout) return false;
+      try {
+        const saved = layout.saveLayout();
+        saveStoredLayout(saved);
+        saveClosedPanels(findClosedPanels(saved));
+        return true;
+      } catch (error) {
+        console.warn('Workspace layout failed to save.', error);
+        return false;
+      }
     },
     resetLayout: () => {
       clearStoredLayout();
@@ -222,11 +228,9 @@ function isConfiguratorSnapshot(value: unknown): value is ConfiguratorSnapshot {
   if (!value || typeof value !== 'object') return false;
   const record = value as Record<string, unknown>;
   return (
+    record.schemaVersion === 2 &&
     typeof record.projectName === 'string' &&
-    typeof record.selectedClassId === 'string' &&
-    typeof record.motion === 'object' &&
-    Array.isArray(record.projectiles) &&
-    Array.isArray(record.meleeArcs) &&
+    typeof record.world === 'object' &&
     typeof record.showGrid === 'boolean' &&
     typeof record.showAxes === 'boolean' &&
     typeof record.debugMode === 'boolean' &&

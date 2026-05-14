@@ -1,8 +1,8 @@
 import type { WorkspacePanelId } from './workspaceTypes';
 
-export const WORKSPACE_CURRENT_KEY = 'rpg-slime-phase1-workspace-layout-current';
-export const WORKSPACE_DEFAULT_KEY = 'rpg-slime-phase1-workspace-layout-default';
-export const WORKSPACE_CLOSED_KEY = 'rpg-slime-phase1-workspace-closed-panels';
+export const WORKSPACE_CURRENT_KEY = 'rpg-slime-phase1-workspace-layout-current-v2';
+export const WORKSPACE_DEFAULT_KEY = 'rpg-slime-phase1-workspace-layout-default-v2';
+export const WORKSPACE_CLOSED_KEY = 'rpg-slime-phase1-workspace-closed-panels-v2';
 
 export function loadStoredLayout() {
   try {

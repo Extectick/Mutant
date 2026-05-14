@@ -2,11 +2,7 @@ export type WorkspacePreset = 'default' | 'playtest' | 'debug' | 'ai_screenshot'
 
 export type WorkspacePanelId =
   | 'character_preview'
-  | 'class_selector'
-  | 'weapon_preview'
-  | 'stats_table'
-  | 'movement_test'
-  | 'combat_test'
+  | 'character_details'
+  | 'playtest_controls'
+  | 'diagnostics'
   | 'weapon_tuning'
-  | 'event_log'
-  | 'debug';

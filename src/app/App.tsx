@@ -4,7 +4,7 @@ import { toBlob, toPng } from 'html-to-image';
 import { TopBar } from '../components/layout/TopBar';
 import { WorkspaceShell, type WorkspaceApi } from '../workspace/WorkspaceShell';
 import type { WorkspacePreset } from '../workspace/workspaceTypes';
-import { applyConfiguratorSnapshot, getConfiguratorSnapshot, useConfiguratorStore } from '../store/useConfiguratorStore';
+import { applyConfiguratorSnapshot, getConfiguratorSnapshot, selectSelectedCharacter, useConfiguratorStore } from '../store/useConfiguratorStore';
 import { classOrder } from '../game/classes';
 import { initialMotion } from '../game/movement';
 import type { SlimeClassId } from '../game/types';
@@ -12,17 +12,24 @@ import type { SlimeClassId } from '../game/types';
 export function App() {
   const workspaceRef = useRef<WorkspaceApi | null>(null);
   const [preset, setPreset] = useState<WorkspacePreset>('default');
+  const [layoutSaveStatus, setLayoutSaveStatus] = useState<'idle' | 'saved' | 'error'>('idle');
   const setWorkspacePreset = useConfiguratorStore((state) => state.setWorkspacePreset);
   const setAiScreenshotStatus = useConfiguratorStore((state) => state.setAiScreenshotStatus);
   const setAiScreenshotLabel = useConfiguratorStore((state) => state.setAiScreenshotLabel);
   const setAiScreenshotNote = useConfiguratorStore((state) => state.setAiScreenshotNote);
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const selectedClassId = useConfiguratorStore((state) => selectSelectedCharacter(state)?.character?.classId ?? 'archer');
   const isPopoutWindow = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('gl-window');
 
   const loadPreset = (nextPreset: WorkspacePreset) => {
     setPreset(nextPreset);
     setWorkspacePreset(nextPreset);
     workspaceRef.current?.loadPreset(nextPreset);
+  };
+
+  const saveLayout = () => {
+    const saved = workspaceRef.current?.saveLayout() ?? false;
+    setLayoutSaveStatus(saved ? 'saved' : 'error');
+    window.setTimeout(() => setLayoutSaveStatus('idle'), saved ? 1400 : 2200);
   };
 
   const captureAiScreenshot = async () => {
@@ -134,13 +141,14 @@ export function App() {
         <TopBar
           workspacePreset={preset}
           onWorkspacePresetChange={loadPreset}
-          onSaveLayout={() => workspaceRef.current?.saveLayout()}
+          onSaveLayout={saveLayout}
           onResetLayout={() => workspaceRef.current?.resetLayout()}
           onRestorePanels={() => workspaceRef.current?.restoreClosedPanels()}
           onClosePopouts={() => workspaceRef.current?.closePopouts()}
           onCaptureAiScreenshot={() => void captureAiScreenshot()}
           onCaptureAiBatch={() => void captureAiBatch()}
           onCaptureQaBatch={() => void captureQaBatch()}
+          layoutSaveStatus={layoutSaveStatus}
         />
       )}
       <WorkspaceShell ref={workspaceRef} />
@@ -247,13 +255,11 @@ function applyCaptureScenario(classId: SlimeClassId, scenario: CaptureScenario) 
   const projectileVelocity: [number, number, number] =
     contactScenario ? [0, 0, -2.2] : [0, 0, -6.5];
 
-  useConfiguratorStore.setState({
-    ...state,
-    selectedClassId: classId,
+  state.setCaptureRuntime({
+    classId,
     motion: moving ? moveMotion : attack ? attackMotion : hurt ? hurtMotion : jump ? jumpMotion : initialMotion,
     projectiles: attack && !isWarrior
       ? [{
-          id: `${classId}-capture-projectile`,
           kind: classId === 'archer' ? 'arrow' : 'magic_orb',
           position: projectilePosition,
           velocity: projectileVelocity,
@@ -262,10 +268,10 @@ function applyCaptureScenario(classId: SlimeClassId, scenario: CaptureScenario) 
       : [],
     meleeArcs: attack && isWarrior
       ? [{
-          id: `${classId}-${scenario}-arc`,
           life: 0.18,
           duration: 0.34,
           comboIndex: 0,
+          facingYaw: 0,
           direction: -1,
           radius: 0.92,
           verticalLift: 0.2,
@@ -295,19 +301,19 @@ function applyCaptureScenario(classId: SlimeClassId, scenario: CaptureScenario) 
             angle: Math.PI * 0.52,
             radius: 0.62,
             offset: [-0.18, 0.78, -0.58],
+            facingYaw: 0,
           },
         }
-      : null,
+      : undefined,
     comboRestartTimer: 0,
     dummy: {
-      ...state.dummy,
       position: dummyPosition,
-      health: state.dummy.maxHealth - (contactScenario && isWarrior ? 18 : 0),
+      health: 260 - (contactScenario && isWarrior ? 18 : 0),
       hitFlash: hurt || (contactScenario && isWarrior) ? 1 : 0,
       lastDamage: hurt || (contactScenario && isWarrior) ? 18 : 0,
     },
-    showCombatDebug: true,
   });
+  useConfiguratorStore.setState({ showCombatDebug: true });
 }
 
 function timestampForFilename() {

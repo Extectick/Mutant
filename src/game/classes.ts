@@ -4,6 +4,9 @@ export const slimeClasses: Record<SlimeClassId, SlimeClassDefinition> = {
   archer: {
     id: 'archer',
     name: 'Archer',
+    defaultWeaponId: 'bow',
+    defaultModelId: 'slime',
+    tags: ['ranged', 'dexterity'],
     weapon: 'bow',
     attackName: 'Arrow Shot',
     attackDescription: 'Physical ranged attack with a fast arrow projectile.',
@@ -22,6 +25,9 @@ export const slimeClasses: Record<SlimeClassId, SlimeClassDefinition> = {
   mage: {
     id: 'mage',
     name: 'Mage',
+    defaultWeaponId: 'staff',
+    defaultModelId: 'slime',
+    tags: ['ranged', 'magic'],
     weapon: 'staff',
     attackName: 'Magic Orb',
     attackDescription: 'High magic damage projectile that travels slower but hits harder.',
@@ -40,6 +46,9 @@ export const slimeClasses: Record<SlimeClassId, SlimeClassDefinition> = {
   warrior: {
     id: 'warrior',
     name: 'Warrior',
+    defaultWeaponId: 'sword',
+    defaultModelId: 'slime',
+    tags: ['melee', 'frontline'],
     weapon: 'sword',
     attackName: 'Sword Arc',
     attackDescription: 'Short melee hitbox arc with high defensive frontline stats.',

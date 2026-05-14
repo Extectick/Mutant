@@ -1,9 +1,11 @@
 import type React from 'react';
 import { Activity, ArrowUp, Axis3d, CircleDot, Crosshair, Eye, Flame, Rotate3D, RotateCcw, Save, Shield, Sparkles, SquareMousePointer, Swords, Wand2 } from 'lucide-react';
 import { classOrder, slimeClasses } from '../game/classes';
+import { characterModelDefinitions, characterModelOrder } from '../game/models';
+import { weaponDefinitions } from '../game/weapons';
 import type { SlimeClassId, SlimeStats, WeaponKind, WeaponPose } from '../game/types';
 import { ConfiguratorScene } from '../three/ConfiguratorScene';
-import { useConfiguratorStore } from '../store/useConfiguratorStore';
+import { selectSelectedCharacter, selectTrainingDummy, useConfiguratorStore } from '../store/useConfiguratorStore';
 import { Button } from '../components/ui/Button';
 import { weaponKinds } from '../game/weaponTuning';
 
@@ -29,7 +31,7 @@ export function CharacterPreviewPanel() {
 }
 
 export function ClassSelectorPanel() {
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const selectedClassId = useConfiguratorStore((state) => selectSelectedCharacter(state)?.character?.classId ?? 'archer');
   const selectClass = useConfiguratorStore((state) => state.selectClass);
 
   return (
@@ -59,17 +61,61 @@ export function ClassSelectorPanel() {
   );
 }
 
+export function CharacterDetailsPanel() {
+  return (
+    <section className="space-y-5">
+      <ClassSelectorPanel />
+      <ModelSelectorPanel />
+      <WeaponPreviewPanel />
+      <StatsTablePanel />
+    </section>
+  );
+}
+
+export function ModelSelectorPanel() {
+  const selectedModelId = useConfiguratorStore((state) => selectSelectedCharacter(state)?.character?.modelId ?? 'slime');
+  const selectModel = useConfiguratorStore((state) => state.selectModel);
+  return (
+    <section className="space-y-3">
+      <h2 className="panel-title">Character Model</h2>
+      <div className="grid grid-cols-2 gap-2">
+        {characterModelOrder.map((modelId) => {
+          const definition = characterModelDefinitions[modelId];
+          return (
+            <Button key={modelId} variant={selectedModelId === modelId ? 'primary' : 'secondary'} onClick={() => selectModel(modelId)}>
+              {definition.name}
+            </Button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function WeaponPreviewPanel() {
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
-  const definition = slimeClasses[selectedClassId];
+  const selectedWeapon = useConfiguratorStore((state) => selectSelectedCharacter(state)?.equipment?.mainHandWeaponId ?? 'bow');
+  const equipWeapon = useConfiguratorStore((state) => state.equipWeapon);
+  const definition = weaponDefinitions[selectedWeapon];
   return (
     <section className="space-y-4">
       <h2 className="panel-title">Weapon</h2>
+      <div className="grid grid-cols-3 gap-2">
+        {weaponKinds.map((weapon) => (
+          <Button
+            key={weapon}
+            icon={<WeaponIcon weapon={weapon} className="size-4" />}
+            variant={selectedWeapon === weapon ? 'primary' : 'secondary'}
+            onClick={() => equipWeapon(weapon)}
+          >
+            {weaponLabel[weapon]}
+          </Button>
+        ))}
+      </div>
       <div className="rounded border border-slate-700 bg-slate-900/70 p-4">
         <div className="flex items-center gap-3">
-          <WeaponIcon weapon={definition.weapon} className="size-8 text-cyan-200" />
+          <WeaponIcon weapon={definition.kind} className="size-8 text-cyan-200" />
           <div>
-            <p className="text-lg font-semibold capitalize text-slate-50">{definition.weapon}</p>
+            <p className="text-lg font-semibold capitalize text-slate-50">{definition.name}</p>
             <p className="text-sm text-slate-400">{definition.attackName}</p>
           </div>
         </div>
@@ -80,8 +126,7 @@ export function WeaponPreviewPanel() {
 }
 
 export function StatsTablePanel() {
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
-  const stats = slimeClasses[selectedClassId].stats;
+  const stats = useConfiguratorStore((state) => selectSelectedCharacter(state)?.stats ?? slimeClasses.archer.stats);
   return (
     <section className="space-y-3">
       <h2 className="panel-title">Stats Table</h2>
@@ -101,7 +146,7 @@ export function MovementTestPanel() {
   const triggerMoveTest = useConfiguratorStore((state) => state.triggerMoveTest);
   const triggerJumpTest = useConfiguratorStore((state) => state.triggerJumpTest);
   const triggerHurtTest = useConfiguratorStore((state) => state.triggerHurtTest);
-  const motion = useConfiguratorStore((state) => state.motion);
+  const motion = useConfiguratorStore((state) => selectSelectedCharacter(state)?.motion ?? null);
   return (
     <section className="space-y-3">
       <h2 className="panel-title">Movement System</h2>
@@ -113,24 +158,25 @@ export function MovementTestPanel() {
       <div className="rounded border border-slate-700 bg-slate-950/70 p-3 font-mono text-xs text-slate-300">
         <p>WASD movement</p>
         <p>Space jump</p>
-        <p>Action: {motion.action}</p>
-        <p>Position: {motion.position.map((value) => value.toFixed(2)).join(', ')}</p>
-        <p>Horizontal speed: {Math.hypot(motion.velocity[0], motion.velocity[2]).toFixed(2)}</p>
-        <p>Grounded: {String(motion.grounded)}</p>
+        <p>Action: {motion?.action ?? 'idle'}</p>
+        <p>Position: {(motion?.position ?? [0, 0, 0]).map((value) => value.toFixed(2)).join(', ')}</p>
+        <p>Horizontal speed: {motion ? Math.hypot(motion.velocity[0], motion.velocity[2]).toFixed(2) : '0.00'}</p>
+        <p>Grounded: {String(motion?.grounded ?? true)}</p>
       </div>
     </section>
   );
 }
 
 export function CombatTestPanel() {
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
+  const selectedClassId = useConfiguratorStore((state) => selectSelectedCharacter(state)?.character?.classId ?? 'archer');
+  const selectedWeapon = useConfiguratorStore((state) => selectSelectedCharacter(state)?.equipment?.mainHandWeaponId ?? 'bow');
   const triggerAttack = useConfiguratorStore((state) => state.triggerAttack);
-  const activeMeleeAttack = useConfiguratorStore((state) => state.activeMeleeAttack);
-  const dummy = useConfiguratorStore((state) => state.dummy);
+  const activeMeleeAttack = useConfiguratorStore((state) => selectSelectedCharacter(state)?.combat?.activeMeleeAttack ?? null);
+  const dummy = useConfiguratorStore((state) => selectTrainingDummy(state)?.health ?? null);
   const showCombatDebug = useConfiguratorStore((state) => state.showCombatDebug);
   const toggleCombatDebug = useConfiguratorStore((state) => state.toggleCombatDebug);
   const resetDummy = useConfiguratorStore((state) => state.resetDummy);
-  const definition = slimeClasses[selectedClassId];
+  const definition = weaponDefinitions[selectedWeapon];
   return (
     <section className="space-y-3">
       <h2 className="panel-title">Combat System</h2>
@@ -144,15 +190,25 @@ export function CombatTestPanel() {
         <Button icon={<RotateCcw className="size-4" />} onClick={resetDummy}>Reset Dummy</Button>
       </div>
       <div className="rounded border border-slate-700 bg-slate-950/70 p-3 text-sm leading-6 text-slate-300">
-        {selectedClassId === 'warrior'
+        {definition.attack.type === 'melee'
           ? 'Three-step grounded combo. Blue shows design range, rose shows active hitbox, white line shows exact dummy distance.'
-          : `Spawns a ${definition.projectileKind === 'arrow' ? 'physical arrow' : 'magic orb'} projectile.`}
+          : `Spawns a ${definition.attack.projectileKind === 'arrow' ? 'physical arrow' : 'magic orb'} projectile.`}
       </div>
       <div className="rounded border border-slate-700 bg-slate-950/70 p-3 font-mono text-xs text-slate-300">
-        <p>Dummy HP: {dummy.health}/{dummy.maxHealth}</p>
+        <p>Class: {selectedClassId}</p>
+        <p>Dummy HP: {dummy?.current ?? 0}/{dummy?.max ?? 0}</p>
         <p>Melee step: {activeMeleeAttack ? `${activeMeleeAttack.comboIndex + 1} - ${activeMeleeAttack.label}` : 'idle'}</p>
         <p>Queued: {activeMeleeAttack ? String(activeMeleeAttack.queued) : 'false'}</p>
       </div>
+    </section>
+  );
+}
+
+export function PlaytestControlsPanel() {
+  return (
+    <section className="space-y-5">
+      <MovementTestPanel />
+      <CombatTestPanel />
     </section>
   );
 }
@@ -168,21 +224,20 @@ export function WeaponTuningPanel() {
   const endEditing = useConfiguratorStore((state) => state.endWeaponEditing);
   const setEditMode = useConfiguratorStore((state) => state.setWeaponEditMode);
   const saveDefaults = useConfiguratorStore((state) => state.saveWeaponTuningDefaults);
-  const selectClass = useConfiguratorStore((state) => state.selectClass);
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
-  const selectedWeapon = slimeClasses[selectedClassId].weapon;
+  const equipWeapon = useConfiguratorStore((state) => state.equipWeapon);
+  const selectedWeapon = useConfiguratorStore((state) => selectSelectedCharacter(state)?.equipment?.mainHandWeaponId ?? 'bow');
   const poseSet = tuning.weapons[selectedWeapon];
 
   const testSwing = () => {
-    selectClass('warrior');
+    useConfiguratorStore.getState().equipWeapon('sword');
     window.setTimeout(() => useConfiguratorStore.getState().triggerAttack(), 0);
   };
   const selectWeaponForTuning = (weapon: WeaponKind) => {
+    equipWeapon(weapon);
     if (editing.active) {
       beginEditing(weapon, editing.poseKey);
       return;
     }
-    selectClass(classIdByWeapon[weapon]);
   };
 
   return (
@@ -358,18 +413,21 @@ export function EventLogPanel() {
 export function DebugPanel() {
   const debugMode = useConfiguratorStore((state) => state.debugMode);
   const toggleDebug = useConfiguratorStore((state) => state.toggleDebug);
-  const selectedClassId = useConfiguratorStore((state) => state.selectedClassId);
-  const motion = useConfiguratorStore((state) => state.motion);
-  const projectiles = useConfiguratorStore((state) => state.projectiles);
-  const meleeArcs = useConfiguratorStore((state) => state.meleeArcs);
-  const activeMeleeAttack = useConfiguratorStore((state) => state.activeMeleeAttack);
-  const comboRestartTimer = useConfiguratorStore((state) => state.comboRestartTimer);
-  const dummy = useConfiguratorStore((state) => state.dummy);
+  const selected = useConfiguratorStore((state) => selectSelectedCharacter(state));
+  const projectiles = useConfiguratorStore((state) => state.gameWorld.world.with('projectile').entities.length);
+  const meleeArcs = useConfiguratorStore((state) => state.gameWorld.world.with('meleeArc').entities.length);
+  const dummyEntity = useConfiguratorStore((state) => selectTrainingDummy(state));
   const showCombatDebug = useConfiguratorStore((state) => state.showCombatDebug);
   const aiScreenshotStatus = useConfiguratorStore((state) => state.aiScreenshotStatus);
   const aiScreenshotLabel = useConfiguratorStore((state) => state.aiScreenshotLabel);
+  const selectedClassId = selected?.character?.classId ?? 'archer';
+  const motion = selected?.motion ?? slimeDefaultMotion;
+  const activeMeleeAttack = selected?.combat?.activeMeleeAttack ?? null;
+  const comboRestartTimer = selected?.combat?.comboRestartTimer ?? 0;
+  const dummy = dummyEntity?.health;
+  const dummyPosition = dummyEntity?.transform?.position ?? [0, 0, -2.85];
   const horizontalSpeed = Math.hypot(motion.velocity[0], motion.velocity[2]);
-  const dummyDistance = Math.hypot(dummy.position[0] - motion.position[0], dummy.position[2] - motion.position[2]);
+  const dummyDistance = Math.hypot(dummyPosition[0] - motion.position[0], dummyPosition[2] - motion.position[2]);
   const digest = {
     class: selectedClassId,
     action: motion.action,
@@ -377,8 +435,8 @@ export function DebugPanel() {
     position: motion.position.map((value) => value.toFixed(2)),
     velocity: motion.velocity.map((value) => value.toFixed(2)),
     horizontalSpeed: horizontalSpeed.toFixed(2),
-    projectiles: projectiles.length,
-    meleeArcs: meleeArcs.length,
+    projectiles,
+    meleeArcs,
     comboRestartTimer: comboRestartTimer.toFixed(2),
     melee: activeMeleeAttack
       ? {
@@ -391,10 +449,10 @@ export function DebugPanel() {
         }
       : null,
     dummy: {
-      hp: `${dummy.health}/${dummy.maxHealth}`,
+      hp: `${dummy?.current ?? 0}/${dummy?.max ?? 0}`,
       distance: dummyDistance.toFixed(2),
-      hitFlash: dummy.hitFlash.toFixed(2),
-      lastDamage: dummy.lastDamage,
+      hitFlash: (dummy?.hitFlash ?? 0).toFixed(2),
+      lastDamage: dummy?.lastDamage ?? 0,
     },
     showCombatDebug,
     aiScreenshotStatus,
@@ -407,7 +465,7 @@ export function DebugPanel() {
     meleeArcs,
     activeMeleeAttack,
     comboRestartTimer,
-    dummy,
+    dummy: dummyEntity,
     showCombatDebug,
   };
 
@@ -426,23 +484,36 @@ export function DebugPanel() {
   );
 }
 
+export function DiagnosticsPanel() {
+  return (
+    <section className="space-y-5">
+      <EventLogPanel />
+      <DebugPanel />
+    </section>
+  );
+}
+
 function WeaponIcon({ weapon, className }: { weapon: WeaponKind; className?: string }) {
   if (weapon === 'bow') return <Crosshair className={className} />;
   if (weapon === 'staff') return <Wand2 className={className} />;
   return <Swords className={className} />;
 }
 
-const classIdByWeapon: Record<WeaponKind, SlimeClassId> = {
-  bow: 'archer',
-  staff: 'mage',
-  sword: 'warrior',
-};
-
 const weaponLabel: Record<WeaponKind, string> = {
   bow: 'Bow',
   staff: 'Staff',
   sword: 'Sword',
 };
+
+const slimeDefaultMotion = {
+  position: [0, 0, 0],
+  velocity: [0, 0, 0],
+  grounded: true,
+  squash: 1,
+  stretch: 1,
+  action: 'idle',
+  actionTimer: 0,
+} as const;
 
 export function ClassBadge({ classId }: { classId: SlimeClassId }) {
   const definition = slimeClasses[classId];
