@@ -56,7 +56,7 @@ export function simulateSlimeMotion(motion: SlimeMotionState, input: MovementInp
     motion.position[2] + velocity[2] * dt,
   ];
 
-  position = [clamp(position[0], -4, 4), position[1], clamp(position[2], -4, 4)];
+  position = [clamp(position[0], -13.2, 13.2), position[1], clamp(position[2], -13.2, 13.2)];
 
   if (position[1] <= 0) {
     if (!grounded && velocity[1] < -1) {

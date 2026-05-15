@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyConfiguratorSnapshot, getConfiguratorSnapshot, useConfiguratorStore } from '../store/useConfiguratorStore';
 import { getCameraRelativeMoveVector } from './movement';
+import { estimateSoftBodyVolumeScale, projectSoftBodyVertex } from './softBody';
 import { createCharacter, createGameWorld, equipSelectedWeapon, getDisposition, getTrainingDummy, runSimulation, triggerEntityAttack } from './world';
 
 describe('ECS character world', () => {
@@ -129,6 +130,103 @@ describe('ECS character world', () => {
     const projectile = state.world.with('projectile').first!;
     expect(projectile.projectile.velocity[0]).toBeLessThan(0);
     expect(Math.abs(projectile.projectile.velocity[2])).toBeLessThan(0.001);
+  });
+
+  it('keeps grounded slime softly flattened against the floor', () => {
+    const state = createGameWorld();
+    const player = state.world.with('character', 'motion', 'transform', 'deformable').first!;
+    player.motion.position = [-2, 0, 0];
+    player.transform.position = [-2, 0, 0];
+    runSimulation(state, 1 / 60, { forward: 0, strafe: 0, jump: false });
+    expect(player.deformable.groundSquash).toBeGreaterThan(0);
+    expect(player.deformable.height).toBeLessThan(player.deformable.baseHeight);
+  });
+
+  it('compresses near walls and shrinks the targetable radius', () => {
+    const state = createGameWorld();
+    const player = state.world.with('character', 'motion', 'transform', 'deformable', 'targetable').first!;
+    player.motion.position = [0, 0, 1.45];
+    player.transform.position = [0, 0, 1.45];
+    runSimulation(state, 1 / 60, { forward: 0, strafe: 0, jump: false });
+    expect(player.deformable.wallCompression).toBeGreaterThan(0);
+    expect(player.deformable.effectiveRadius).toBeLessThan(player.deformable.baseRadius);
+    expect(player.targetable.radius).toBeCloseTo(player.deformable.effectiveRadius);
+  });
+
+  it('lets slime squeeze through the default corridor while compressed', () => {
+    const state = createGameWorld();
+    const player = state.world.with('character', 'motion', 'transform', 'deformable', 'contactManifold').first!;
+    player.motion.position = [0, 0, 0.2];
+    player.transform.position = [0, 0, 0.2];
+    let narrowestRadius = player.deformable.baseRadius;
+    let maxWallContacts = 0;
+    for (let index = 0; index < 80; index += 1) {
+      runSimulation(state, 1 / 60, { forward: 1, strafe: 0, jump: false, cameraYaw: Math.PI });
+      narrowestRadius = Math.min(narrowestRadius, player.deformable.effectiveRadius);
+      maxWallContacts = Math.max(maxWallContacts, player.contactManifold.contacts.filter((contact) => contact.type === 'wall').length);
+    }
+    expect(player.motion.position[2]).toBeGreaterThan(1);
+    expect(narrowestRadius).toBeLessThan(player.deformable.baseRadius);
+    expect(narrowestRadius).toBeGreaterThanOrEqual(player.deformable.minRadius);
+    expect(maxWallContacts).toBeGreaterThanOrEqual(2);
+  });
+
+  it('does not let slime tunnel through arena walls', () => {
+    const state = createGameWorld();
+    const player = state.world.with('character', 'motion', 'transform', 'deformable').first!;
+    player.motion.position = [12.7, 0, 0];
+    player.transform.position = [12.7, 0, 0];
+    for (let index = 0; index < 120; index += 1) {
+      runSimulation(state, 1 / 60, { forward: 0, strafe: 1, jump: false, cameraYaw: 0 });
+    }
+    const eastWallInnerFace = 13.65 - 0.22;
+    expect(player.motion.position[0]).toBeLessThanOrEqual(eastWallInnerFace - player.deformable.minRadius + 0.02);
+  });
+
+  it('projects visual soft-body vertices out of contact planes', () => {
+    const state = createGameWorld();
+    const player = state.world.with('character', 'deformable').first!;
+    const projected = projectSoftBodyVertex({
+      base: [1, 0, 0],
+      motionSquash: 1,
+      motionStretch: 1,
+      movingAmount: 0,
+      deformable: {
+        ...player.deformable,
+        wallCompression: 1,
+      },
+      contacts: [{
+        obstacleId: 'test-wall',
+        type: 'wall',
+        point: [0.58, 0.41, 0],
+        normal: [-1, 0, 0],
+        depth: 0.22,
+        compression: 1,
+      }],
+    });
+    const signed = (projected[0] - 0.58) * -1;
+    expect(signed).toBeGreaterThanOrEqual(0.01);
+  });
+
+  it('keeps visual soft-body volume close to the base volume under wall compression', () => {
+    const state = createGameWorld();
+    const player = state.world.with('character', 'deformable').first!;
+    const volumeScale = estimateSoftBodyVolumeScale({
+      ...player.deformable,
+      wallCompression: 1,
+      volumePreservation: 0.9,
+    }, [
+      {
+        obstacleId: 'wall-a',
+        type: 'wall',
+        point: [0.58, 0.7, 0],
+        normal: [-1, 0, 0],
+        depth: 0.22,
+        compression: 1,
+      },
+    ]);
+    expect(volumeScale).toBeGreaterThan(0.92);
+    expect(volumeScale).toBeLessThan(1.08);
   });
 
   it('migrates a legacy single-character snapshot to schema version 2', () => {

@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import type React from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, TransformControls } from '@react-three/drei';
+import { BallCollider, CuboidCollider, Physics, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { getWeaponComboField } from '../game/combat';
 import { slimeClasses } from '../game/classes';
 import { ECS } from '../game/ecsReact';
-import type { ActiveMeleeAttackState, GameEntity, MeleeArcState, MovementInput, SlimeMotionState, WeaponKind, WeaponPose, WeaponTuning } from '../game/types';
+import { projectSoftBodyVertex } from '../game/softBody';
+import type { ActiveMeleeAttackState, GameEntity, MeleeArcState, MovementInput, SlimeMotionState, SoftBodyContact, WeaponKind, WeaponPose, WeaponTuning } from '../game/types';
 import { selectMeleeArcs, selectProjectiles, selectRenderableCharacters, selectSelectedCharacter, selectTrainingDummy, useConfiguratorStore } from '../store/useConfiguratorStore';
 
 export function ConfiguratorScene() {
@@ -20,11 +22,15 @@ export function ConfiguratorScene() {
     <div className="relative h-full min-h-0 overflow-hidden bg-slate-950">
       <Canvas camera={{ position: [4.8, 4.1, 6.2], fov: 42 }} dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }}>
         <color attach="background" args={['#0a1018']} />
-        <fog attach="fog" args={['#0a1018', 10, 18]} />
+        <fog attach="fog" args={['#0a1018', 18, 42]} />
         <ambientLight intensity={0.82} />
         <directionalLight position={[4, 7, 5]} intensity={1.4} />
         <pointLight position={[-4, 3, -4]} intensity={0.6} color="#67e8f9" />
         <TestArena />
+        <ObstacleLayer />
+        <Physics gravity={[0, -12, 0]} timeStep="vary">
+          <PhysicsSandbox />
+        </Physics>
         {showDebug && <gridHelper args={[10, 20, '#4fc3dc', '#17283a']} position={[0, -0.02, 0]} />}
         {debugMode && <axesHelper args={[2.5]} />}
         <SimulationDriver />
@@ -358,6 +364,9 @@ function SlimeCharacter({ entity }: { entity: GameEntity }) {
   const faceRef = useRef<THREE.Group>(null);
   const weaponCoreRef = useRef<THREE.Group>(null);
   const weaponRef = useRef<THREE.Group>(null);
+  const bodyGeometry = useMemo(() => new THREE.SphereGeometry(1, 64, 36), []);
+  const baseBodyPositions = useMemo(() => Float32Array.from(bodyGeometry.getAttribute('position').array), [bodyGeometry]);
+  const smoothedBodyPositionsRef = useRef<Float32Array | null>(null);
   const visualScaleRef = useRef(new THREE.Vector3(1.12, 0.82, 1.12));
   const bobPhaseRef = useRef(0);
 
@@ -383,6 +392,14 @@ function SlimeCharacter({ entity }: { entity: GameEntity }) {
     const impactPulse = THREE.MathUtils.clamp(dummyHitFlash, 0, 1);
     const hurtProgress = motion.action === 'hurt' ? 1 - THREE.MathUtils.clamp(motion.actionTimer / 0.42, 0, 1) : 0;
     const hurtPulse = Math.sin(hurtProgress * Math.PI);
+    const deformable = entity.deformable;
+    const yaw = entity.transform?.rotation[1] ?? 0;
+    const worldCompression = deformable?.lateralCompression ?? [0, 0];
+    const localXCompression = THREE.MathUtils.clamp(Math.abs(Math.cos(yaw)) * worldCompression[0] + Math.abs(Math.sin(yaw)) * worldCompression[1], 0, 1);
+    const localZCompression = THREE.MathUtils.clamp(Math.abs(Math.sin(yaw)) * worldCompression[0] + Math.abs(Math.cos(yaw)) * worldCompression[1], 0, 1);
+    const groundSquash = deformable?.groundSquash ?? 0;
+    const wallCompression = deformable?.wallCompression ?? 0;
+    const contactManifold = entity.contactManifold;
 
     root.position.lerp(new THREE.Vector3(motion.position[0], motion.position[1], motion.position[2]), 1 - Math.exp(-14 * dt));
     root.rotation.x = damp(root.rotation.x, 0, 10, dt);
@@ -393,22 +410,51 @@ function SlimeCharacter({ entity }: { entity: GameEntity }) {
     visual.rotation.y = damp(visual.rotation.y, (activeMeleeAttack ? activeMeleeAttack.bodyTilt * attackPulse : 0) + hurtPulse * 0.12, 10, dt);
     visual.rotation.z = damp(visual.rotation.z, THREE.MathUtils.clamp(-motion.velocity[0] * 0.035, -0.22, 0.22) + hurtPulse * 0.16, 9, dt);
 
-    const targetSquash = motion.squash - movingAmount * 0.045 * Math.max(0, Math.sin(bobPhaseRef.current)) - attackPulse * 0.05 - hurtPulse * 0.08;
-    const targetStretch = motion.stretch + movingAmount * 0.055 * Math.max(0, Math.sin(bobPhaseRef.current + Math.PI * 0.5)) + attackPulse * 0.03 + hurtPulse * 0.06;
-    const targetScale = new THREE.Vector3(1.12 / targetStretch, 0.82 * targetStretch * targetSquash, 1.12 / targetStretch);
+    const targetSquash = motion.squash - movingAmount * 0.035 * Math.max(0, Math.sin(bobPhaseRef.current)) - attackPulse * 0.04 - hurtPulse * 0.06 - groundSquash * 0.08;
+    const targetStretch = motion.stretch + movingAmount * 0.045 * Math.max(0, Math.sin(bobPhaseRef.current + Math.PI * 0.5)) + attackPulse * 0.02 + hurtPulse * 0.05 + wallCompression * 0.08;
+    const targetScale = new THREE.Vector3(
+      1 - localXCompression * 0.03,
+      1,
+      1 - localZCompression * 0.03,
+    );
     visualScaleRef.current.lerp(targetScale, 1 - Math.exp(-16 * dt));
     body.scale.copy(visualScaleRef.current);
+    updateSoftSlimeGeometry({
+      geometry: bodyGeometry,
+      basePositions: baseBodyPositions,
+      smoothedPositionsRef: smoothedBodyPositionsRef,
+      contacts: contactManifold?.contacts ?? [],
+      deformable: deformable ?? fallbackDeformable,
+      rootPosition: [root.position.x, root.position.y, root.position.z],
+      rootYaw: root.rotation.y,
+      motionSquash: targetSquash,
+      motionStretch: targetStretch,
+      movingAmount,
+      smoothing: deformable?.smoothing ?? 16,
+      dt,
+    });
 
-    const bodyScale = visualScaleRef.current;
-    face.position.y = damp(face.position.y, bodyCenterY + bodyScale.y * 0.29, 18, dt);
-    face.position.z = damp(face.position.z, -bodyScale.z * 0.66, 18, dt);
+    const localContacts = (contactManifold?.contacts ?? []).map((contact) => ({
+      ...contact,
+      point: worldToRootLocal(contact.point, [root.position.x, root.position.y, root.position.z], root.rotation.y),
+      normal: rotateYawVector(contact.normal, -root.rotation.y),
+    }));
+    const faceTarget = constrainSocketToContacts(
+      [0, (deformable?.baseHeight ?? fallbackDeformable.baseHeight) * 0.68, -Math.max(0.58, (deformable?.baseRadius ?? 0.75) * 0.88)],
+      localContacts,
+      0.09,
+    );
+    face.position.y = damp(face.position.y, faceTarget[1], 18, dt);
+    face.position.z = damp(face.position.z, faceTarget[2], 18, dt);
     const coreFloat = Math.sin(bobPhaseRef.current * 0.8) * 0.05 + Math.cos(bobPhaseRef.current * 0.5) * 0.02;
     const coreOrbit = Math.sin(bobPhaseRef.current * 0.55) * 0.08;
-    const coreTarget = new THREE.Vector3(
+    const rawCoreTarget: [number, number, number] = [
       coreOrbit + motion.velocity[0] * 0.014 + attackSwayX * 0.7,
-      bodyCenterY + 0.04 + coreFloat + airborneAmount * 0.12 + impactPulse * 0.06,
+      (deformable?.baseHeight ?? fallbackDeformable.baseHeight) * 0.52 + coreFloat + airborneAmount * 0.12 + impactPulse * 0.06,
       -0.08 + motion.velocity[2] * 0.01 + attackSwayZ * 0.55,
-    );
+    ];
+    const constrainedCoreTarget = constrainSocketToContacts(rawCoreTarget, localContacts, 0.14);
+    const coreTarget = new THREE.Vector3(constrainedCoreTarget[0], constrainedCoreTarget[1], constrainedCoreTarget[2]);
     weaponCore.position.lerp(coreTarget, 1 - Math.exp(-10 * dt));
     weaponCore.rotation.x = damp(weaponCore.rotation.x, motion.velocity[2] * 0.045 + attackPulse * 0.16, 8, dt);
     weaponCore.rotation.y = damp(weaponCore.rotation.y, Math.sin(bobPhaseRef.current * 0.35) * 0.32 + attackPulse * activeAttackDirection(activeMeleeAttack) * 0.18, 8, dt);
@@ -418,7 +464,7 @@ function SlimeCharacter({ entity }: { entity: GameEntity }) {
     const editingThisWeapon = weaponEditing.active && weaponEditing.weaponKind === weaponId;
     const weaponPose = getWeaponPose(
       weaponId,
-      bodyScale,
+      visualScaleRef.current,
       bodyCenterY,
       weaponTuning,
       bobPhaseRef.current,
@@ -445,14 +491,13 @@ function SlimeCharacter({ entity }: { entity: GameEntity }) {
   const syncEditedWeaponPose = () => {
     const weapon = weaponRef.current;
     if (!weapon || !weaponEditing.active || weaponEditing.weaponKind !== weaponId) return;
-    const bodyScale = visualScaleRef.current;
     setWeaponPoseTransform(
       weaponEditing.weaponKind,
       weaponEditing.poseKey,
       [
-        roundPoseValue(weapon.position.x / bodyScale.x),
-        roundPoseValue((weapon.position.y - bodyCenterY) / bodyScale.y),
-        roundPoseValue(weapon.position.z / bodyScale.z),
+        roundPoseValue(weapon.position.x),
+        roundPoseValue(weapon.position.y - bodyCenterY),
+        roundPoseValue(weapon.position.z),
       ],
       [
         roundPoseValue(weapon.rotation.x),
@@ -466,9 +511,19 @@ function SlimeCharacter({ entity }: { entity: GameEntity }) {
     <>
       <group ref={rootRef}>
         <group ref={visualRef}>
-          <mesh ref={bodyRef} position={[0, bodyCenterY, 0]} scale={[1.12, 0.82, 1.12]}>
-            <sphereGeometry args={[1, 48, 26]} />
-            <meshStandardMaterial color={definition.color} roughness={0.28} metalness={0.02} transparent opacity={0.68} emissive={highlight} emissiveIntensity={0.18} />
+          <mesh ref={bodyRef} geometry={bodyGeometry} position={[0, 0, 0]}>
+            <meshPhysicalMaterial
+              color={definition.color}
+              roughness={0.18}
+              metalness={0.02}
+              transparent
+              opacity={0.72}
+              transmission={0.18}
+              thickness={0.72}
+              ior={1.32}
+              emissive={highlight}
+              emissiveIntensity={0.16}
+            />
           </mesh>
           <group ref={faceRef} position={[0, 0.82, -0.72]}>
             <mesh position={[-0.32, 0, 0]} scale={[0.11, 0.16, 0.05]}>
@@ -497,6 +552,38 @@ function SlimeCharacter({ entity }: { entity: GameEntity }) {
       </group>
       {meleeArcs.map((arcEntity) => (
         <SwordStarSlash key={arcEntity.identity.id} arc={arcEntity.meleeArc} color={definition.accentColor} origin={arcEntity.transform.position} />
+      ))}
+      {debugMode && entity.contactManifold && <SoftBodyContactDebug contacts={entity.contactManifold.contacts} />}
+    </>
+  );
+}
+
+function SoftBodyContactDebug({ contacts }: { contacts: SoftBodyContact[] }) {
+  const geometry = useMemo(() => {
+    const points: number[] = [];
+    for (const contact of contacts) {
+      points.push(contact.point[0], contact.point[1], contact.point[2]);
+      points.push(
+        contact.point[0] + contact.normal[0] * 0.58,
+        contact.point[1] + contact.normal[1] * 0.58,
+        contact.point[2] + contact.normal[2] * 0.58,
+      );
+    }
+    const lineGeometry = new THREE.BufferGeometry();
+    lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    return lineGeometry;
+  }, [contacts]);
+
+  return (
+    <>
+      <lineSegments geometry={geometry}>
+        <lineBasicMaterial color="#fbbf24" transparent opacity={0.9} depthWrite={false} />
+      </lineSegments>
+      {contacts.map((contact, index) => (
+        <mesh key={`${contact.obstacleId}-${index}`} position={contact.point}>
+          <sphereGeometry args={[0.035 + contact.compression * 0.035, 10, 8]} />
+          <meshBasicMaterial color={contact.type === 'ground' ? '#22c55e' : '#f59e0b'} />
+        </mesh>
       ))}
     </>
   );
@@ -529,6 +616,96 @@ function AttackFieldPreview({
       )}
     </group>
   );
+}
+
+function updateSoftSlimeGeometry({
+  geometry,
+  basePositions,
+  smoothedPositionsRef,
+  contacts,
+  deformable,
+  rootPosition,
+  rootYaw,
+  motionSquash,
+  motionStretch,
+  movingAmount,
+  smoothing,
+  dt,
+}: {
+  geometry: THREE.BufferGeometry;
+  basePositions: Float32Array;
+  smoothedPositionsRef: React.MutableRefObject<Float32Array | null>;
+  contacts: SoftBodyContact[];
+  deformable: NonNullable<GameEntity['deformable']>;
+  rootPosition: [number, number, number];
+  rootYaw: number;
+  motionSquash: number;
+  motionStretch: number;
+  movingAmount: number;
+  smoothing: number;
+  dt: number;
+}) {
+  const positionAttribute = geometry.getAttribute('position') as THREE.BufferAttribute;
+  if (!smoothedPositionsRef.current || smoothedPositionsRef.current.length !== positionAttribute.array.length) {
+    smoothedPositionsRef.current = Float32Array.from(positionAttribute.array);
+  }
+  const smoothed = smoothedPositionsRef.current;
+  const target = positionAttribute.array as Float32Array;
+  const contactLocal = contacts.map((contact) => ({
+    ...contact,
+    point: worldToRootLocal(contact.point, rootPosition, rootYaw),
+    normal: rotateYawVector(contact.normal, -rootYaw),
+  }));
+  const alpha = 1 - Math.exp(-Math.max(1, smoothing) * dt * Math.max(0.2, deformable.damping));
+
+  for (let index = 0; index < target.length; index += 3) {
+    const projected = projectSoftBodyVertex({
+      base: [basePositions[index], basePositions[index + 1], basePositions[index + 2]],
+      motionSquash,
+      motionStretch,
+      movingAmount,
+      contacts: contactLocal,
+      deformable,
+    });
+    smoothed[index] += (projected[0] - smoothed[index]) * alpha;
+    smoothed[index + 1] += (projected[1] - smoothed[index + 1]) * alpha;
+    smoothed[index + 2] += (projected[2] - smoothed[index + 2]) * alpha;
+    target[index] = smoothed[index];
+    target[index + 1] = smoothed[index + 1];
+    target[index + 2] = smoothed[index + 2];
+  }
+
+  positionAttribute.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+}
+
+function worldToRootLocal(point: [number, number, number], rootPosition: [number, number, number], yaw: number): [number, number, number] {
+  const translated: [number, number, number] = [point[0] - rootPosition[0], point[1] - rootPosition[1], point[2] - rootPosition[2]];
+  return rotateYawVector(translated, -yaw);
+}
+
+function constrainSocketToContacts(position: [number, number, number], contacts: SoftBodyContact[], skin: number): [number, number, number] {
+  let result: [number, number, number] = [...position];
+  for (const contact of contacts) {
+    if (contact.type === 'ground') continue;
+    const normal = normalizeTuple(contact.normal);
+    const signed = (result[0] - contact.point[0]) * normal[0] + (result[1] - contact.point[1]) * normal[1] + (result[2] - contact.point[2]) * normal[2];
+    if (signed >= skin) continue;
+    const push = skin - signed;
+    result = [
+      result[0] + normal[0] * push,
+      result[1] + normal[1] * push,
+      result[2] + normal[2] * push,
+    ];
+  }
+  return result;
+}
+
+function normalizeTuple(vector: [number, number, number]): [number, number, number] {
+  const length = Math.hypot(vector[0], vector[1], vector[2]);
+  if (length <= 0.0001) return [0, 1, 0];
+  return [vector[0] / length, vector[1] / length, vector[2] / length];
 }
 
 function rotateYawVector(vector: [number, number, number], yaw: number): [number, number, number] {
@@ -567,15 +744,15 @@ function TestArena() {
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]} receiveShadow>
-        <planeGeometry args={[18, 18]} />
+        <planeGeometry args={[54, 54]} />
         <meshStandardMaterial color="#0d1520" roughness={0.95} metalness={0.02} />
       </mesh>
       <mesh position={[0, -0.019, -1.4]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.72, 5.8]} />
+        <planeGeometry args={[0.72, 8.2]} />
         <meshBasicMaterial color="#1d4ed8" transparent opacity={0.12} depthWrite={false} />
       </mesh>
       <mesh position={[0, -0.018, -1.4]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.08, 5.8]} />
+        <planeGeometry args={[0.08, 8.2]} />
         <meshBasicMaterial color="#f8fafc" transparent opacity={0.2} depthWrite={false} />
       </mesh>
       <mesh position={[0, -0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -596,6 +773,60 @@ function TestArena() {
   );
 }
 
+function PhysicsSandbox() {
+  const obstacleEntities = useMemo(
+    () => useConfiguratorStore.getState().gameWorld.world.with('collider', 'transform', 'identity').entities.filter((entity) => entity.collider.kind === 'box'),
+    [],
+  );
+  return (
+    <>
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[27, 0.04, 27]} position={[0, -0.04, 0]} />
+        {obstacleEntities.map((entity) => {
+          const halfExtents = entity.collider.halfExtents ?? [0.1, 0.5, 0.1];
+          return <CuboidCollider key={entity.identity.id} args={halfExtents} position={entity.transform.position} />;
+        })}
+        <CuboidCollider args={[2.6, 0.18, 1.0]} position={[-7.2, 0.18, 4.2]} rotation={[0, 0, -0.28]} />
+        <CuboidCollider args={[2.4, 0.16, 0.9]} position={[7.3, 0.16, -1.2]} rotation={[0, 0, 0.32]} />
+      </RigidBody>
+      {fallingBodies.map((body) => (
+        <RigidBody key={body.id} position={body.position} colliders={false} restitution={body.restitution} friction={0.82} linearDamping={0.1} angularDamping={0.18}>
+          {body.kind === 'sphere' ? <BallCollider args={[body.radius]} /> : <CuboidCollider args={body.halfExtents} />}
+          <mesh>
+            {body.kind === 'sphere' ? <sphereGeometry args={[body.radius, 24, 16]} /> : <boxGeometry args={[body.halfExtents[0] * 2, body.halfExtents[1] * 2, body.halfExtents[2] * 2]} />}
+            <meshStandardMaterial color={body.color} roughness={0.46} metalness={0.08} />
+          </mesh>
+        </RigidBody>
+      ))}
+    </>
+  );
+}
+
+function ObstacleLayer() {
+  const revision = useConfiguratorStore((state) => state.worldRevision);
+  const obstacles = useMemo(
+    () => {
+      void revision;
+      return useConfiguratorStore.getState().gameWorld.world.with('collider', 'transform', 'identity').entities.filter((entity) => entity.collider.kind === 'box');
+    },
+    [revision],
+  );
+  return (
+    <>
+      {obstacles.map((entity) => {
+        const halfExtents = entity.collider.halfExtents ?? [0.1, 0.5, 0.1];
+        const isPassage = entity.identity.id.startsWith('wall-left') || entity.identity.id.startsWith('wall-right');
+        return (
+          <mesh key={entity.identity.id} position={entity.transform.position}>
+            <boxGeometry args={[halfExtents[0] * 2, halfExtents[1] * 2, halfExtents[2] * 2]} />
+            <meshStandardMaterial color={isPassage ? '#164e63' : '#172033'} roughness={0.76} metalness={0.04} transparent opacity={isPassage ? 0.88 : 0.64} />
+          </mesh>
+        );
+      })}
+    </>
+  );
+}
+
 function ArenaGuides() {
   const selected = useConfiguratorStore((state) => {
     void state.worldRevision;
@@ -611,6 +842,7 @@ function ArenaGuides() {
   const activeMeleeAttack = selected?.combat?.activeMeleeAttack ?? null;
   const dummyPosition = dummy?.transform?.position ?? [0, 0, -2.85];
   const field = getWeaponComboField(weaponId);
+  const bodyRadius = selected?.deformable?.effectiveRadius ?? selected?.targetable?.radius ?? 0.52;
   const dx = dummyPosition[0] - motion.position[0];
   const dz = dummyPosition[2] - motion.position[2];
   const length = Math.max(0.001, Math.hypot(dx, dz));
@@ -620,7 +852,7 @@ function ArenaGuides() {
   return (
     <group>
       <mesh position={[motion.position[0], 0.04, motion.position[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.52, 0.58, 40]} />
+        <ringGeometry args={[Math.max(0.08, bodyRadius - 0.03), bodyRadius + 0.03, 40]} />
         <meshBasicMaterial color="#22d3ee" transparent opacity={0.42} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={midpoint} rotation={[0, yaw, 0]}>
@@ -1078,6 +1310,36 @@ function roundPoseValue(value: number) {
 function easeOutCubic(value: number) {
   return 1 - Math.pow(1 - value, 3);
 }
+
+const fallingBodies = [
+  { id: 'drop-box-1', kind: 'box', position: [-7.4, 4.2, 3.8] as [number, number, number], halfExtents: [0.34, 0.34, 0.34] as [number, number, number], restitution: 0.28, color: '#38bdf8' },
+  { id: 'drop-box-2', kind: 'box', position: [-7.0, 5.0, 4.3] as [number, number, number], halfExtents: [0.42, 0.24, 0.36] as [number, number, number], restitution: 0.18, color: '#a7f3d0' },
+  { id: 'drop-ball-1', kind: 'sphere', position: [-6.7, 6.2, 3.9] as [number, number, number], radius: 0.32, restitution: 0.62, color: '#fbbf24' },
+  { id: 'drop-ball-2', kind: 'sphere', position: [7.1, 4.8, -1.5] as [number, number, number], radius: 0.36, restitution: 0.48, color: '#f472b6' },
+  { id: 'drop-box-3', kind: 'box', position: [7.4, 5.7, -0.8] as [number, number, number], halfExtents: [0.28, 0.52, 0.28] as [number, number, number], restitution: 0.2, color: '#c4b5fd' },
+  { id: 'tower-1', kind: 'box', position: [3.2, 1.2, 6.4] as [number, number, number], halfExtents: [0.36, 0.36, 0.36] as [number, number, number], restitution: 0.12, color: '#67e8f9' },
+  { id: 'tower-2', kind: 'box', position: [3.2, 2.0, 6.4] as [number, number, number], halfExtents: [0.36, 0.36, 0.36] as [number, number, number], restitution: 0.12, color: '#5eead4' },
+  { id: 'tower-3', kind: 'box', position: [3.2, 2.8, 6.4] as [number, number, number], halfExtents: [0.36, 0.36, 0.36] as [number, number, number], restitution: 0.12, color: '#bef264' },
+] as const;
+
+const fallbackDeformable: NonNullable<GameEntity['deformable']> = {
+  baseRadius: 0.75,
+  minRadius: 0.34,
+  effectiveRadius: 0.75,
+  baseHeight: 1.42,
+  height: 1.42,
+  pressure: 0.72,
+  stiffness: 0.92,
+  damping: 0.78,
+  smoothing: 16,
+  volumePreservation: 0.84,
+  maxCompression: 0.42,
+  groundSquash: 0,
+  wallCompression: 0,
+  lateralCompression: [0, 0],
+  squeeze: 0,
+  contactNormal: [0, 0, 0],
+};
 
 const fallbackMotion: SlimeMotionState = {
   position: [0, 0, 0],

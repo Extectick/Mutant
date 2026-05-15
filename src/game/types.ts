@@ -230,6 +230,55 @@ export type TargetableComponent = {
   radius: number;
 };
 
+export type ColliderComponent = {
+  kind: 'box' | 'softBody';
+  solid: boolean;
+  halfExtents?: [number, number, number];
+  radius?: number;
+};
+
+export type DeformableComponent = {
+  baseRadius: number;
+  minRadius: number;
+  effectiveRadius: number;
+  baseHeight: number;
+  height: number;
+  pressure: number;
+  stiffness: number;
+  damping: number;
+  smoothing: number;
+  volumePreservation: number;
+  maxCompression: number;
+  groundSquash: number;
+  wallCompression: number;
+  lateralCompression: [number, number];
+  squeeze: number;
+  contactNormal: [number, number, number];
+};
+
+export type SoftBodyContactType = 'ground' | 'wall' | 'corner' | 'squeeze';
+
+export type SoftBodyContact = {
+  obstacleId: string;
+  type: SoftBodyContactType;
+  point: [number, number, number];
+  normal: [number, number, number];
+  depth: number;
+  compression: number;
+};
+
+export type ContactManifoldComponent = {
+  contacts: SoftBodyContact[];
+  groundCompression: number;
+  wallCompression: number;
+  squeezeAxis: [number, number, number];
+  effectiveRadius: number;
+  visualBounds: {
+    min: [number, number, number];
+    max: [number, number, number];
+  };
+};
+
 export type GameEntity = {
   identity?: IdentityComponent;
   character?: CharacterComponent;
@@ -246,5 +295,8 @@ export type GameEntity = {
   aiControl?: AiControlComponent;
   renderable?: RenderableComponent;
   targetable?: TargetableComponent;
+  collider?: ColliderComponent;
+  deformable?: DeformableComponent;
+  contactManifold?: ContactManifoldComponent;
   targetDummy?: true;
 };
